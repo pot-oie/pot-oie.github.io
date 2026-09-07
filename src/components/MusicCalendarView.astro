@@ -1,6 +1,8 @@
 ---
-// src/components/MusicCalendarView.astro
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { Icon } from "astro-icon/components";
+import ArchiveHeader from "./ArchiveHeader.astro";
+import MusicArchive from "./MusicArchive.astro";
 import MusicCalendar from "./MusicCalendar.astro";
 import {
   getMonthKey,
@@ -11,38 +13,51 @@ import {
 import { getStandaloneTracks, type ResolvedMusicTrack } from "../domain/music";
 
 export interface Props {
-  targetMonthKey: string; // 例如 "24-03"
+  targetMonthKey: string;
   music: ResolvedMusicTrack[];
+  showArchive?: boolean;
 }
 
-const { targetMonthKey, music: rawMusic } = Astro.props;
-
-// 获取所有数据并推算所有存在的月份集合
+const {
+  targetMonthKey,
+  music: rawMusic,
+  showArchive = false,
+} = Astro.props;
 const allMusic = getStandaloneTracks(rawMusic);
 
 const monthsKeys = Array.from(
   new Set(allMusic.map((post) => getMonthKey(post.data.recordedAt))),
 );
 
-// 确保目标月份一定在列表中（即使当月还没有发过音乐）
 if (!monthsKeys.includes(targetMonthKey)) {
   monthsKeys.push(targetMonthKey);
 }
 
-// 降序排列 (YY-MM 格式直接按字符串排序即可)
 monthsKeys.sort().reverse();
 
-// 计算上个月与下个月的链接
+const monthOptions = monthsKeys.map((key) => {
+  const [optionYear, optionMonth] = key.split("-");
+  return {
+    key,
+    label: "20" + optionYear + "." + optionMonth,
+    href:
+      showArchive && key === targetMonthKey
+        ? "/music/"
+        : "/music/" + key + "/",
+    count: allMusic.filter(
+      (track) => getMonthKey(track.data.recordedAt) === key,
+    ).length,
+  };
+});
+
 const currentIndex = monthsKeys.indexOf(targetMonthKey);
-const prevKey = monthsKeys[currentIndex + 1] || null; // 倒序排列，+1 是更早的月份
+const prevKey = monthsKeys[currentIndex + 1] || null;
 const nextKey = monthsKeys[currentIndex - 1] || null;
 
-// 过滤当前目标月数据
 const musicForThisMonth = allMusic.filter(
   (post) => getMonthKey(post.data.recordedAt) === targetMonthKey,
 );
 
-// 计算日历网格参数
 const [yearStr, monthStr] = targetMonthKey.split("-");
 const year = 2000 + parseInt(yearStr);
 const monthIndex = parseInt(monthStr) - 1;
@@ -59,13 +74,45 @@ const musicMap = buildMusicMap(musicForThisMonth);
 
 const today = new Date();
 const todayDate = targetMonthKey === getMonthKey(today) ? today.getDate() : -1;
+const earliestTrack = allMusic.reduce<ResolvedMusicTrack | null>(
+  (earliest, track) =>
+    !earliest || track.data.recordedAt < earliest.data.recordedAt
+      ? track
+      : earliest,
+  null,
+);
+const sinceMetadata = earliestTrack
+  ? [
+      "Since " +
+        earliestTrack.data.recordedAt.getFullYear() +
+        "." +
+        String(earliestTrack.data.recordedAt.getMonth() + 1).padStart(2, "0"),
+    ]
+  : [];
+const pageTitle = showArchive ? "Music / 音乐" : title + " · Music";
+const breadcrumbs = showArchive
+  ? [{ label: "Home", href: "/" }, { label: "Music" }]
+  : [
+      { label: "Home", href: "/" },
+      { label: "Music", href: "/music/" },
+      { label: title },
+    ];
 ---
 
 <BaseLayout
-  title={`Music Calendar - ${title}`}
-  description="Monthly music records"
+  title={pageTitle}
+  description="A listening diary, kept one song at a time."
 >
-  <div class="max-w-4xl mx-auto py-2 md:py-6 px-4">
+  <section class="py-8 md:py-16">
+    <ArchiveHeader
+      breadcrumbs={breadcrumbs}
+      title="Music / 音乐"
+      description="A listening diary, kept one song at a time."
+      count={allMusic.length}
+      countIcon="mingcute:music-2-line"
+      metadata={sinceMetadata}
+    />
+
     <MusicCalendar
       title={title}
       dayNames={DAY_NAMES}
@@ -76,8 +123,29 @@ const todayDate = targetMonthKey === getMonthKey(today) ? today.getDate() : -1;
       musicMap={musicMap}
       todayDate={todayDate}
       trailingCellsCount={trailingCellsCount}
-      prevMonthUrl={prevKey ? `/music/${prevKey}` : null}
-      nextMonthUrl={nextKey ? `/music/${nextKey}` : null}
+      monthKey={targetMonthKey}
+      monthOptions={monthOptions}
+      prevMonthUrl={prevKey ? "/music/" + prevKey + "/" : null}
+      nextMonthUrl={nextKey ? "/music/" + nextKey + "/" : null}
     />
-  </div>
+
+    {
+      showArchive ? (
+        <MusicArchive music={allMusic} />
+      ) : (
+        <div class="mt-10 md:mt-12 flex justify-center">
+          <a
+            href="/music/#music-archive"
+            class="group/archive inline-flex shrink-0 items-center justify-center gap-2 px-4 md:px-5 h-11 border border-ink-300/70 dark:border-zinc-700 bg-white/35 dark:bg-zinc-900/30 text-xs md:text-sm tracking-[0.08em] text-ink-700 dark:text-zinc-300 hover:border-vermilion hover:text-vermilion transition-colors"
+          >
+            <Icon
+              name="mingcute:music-2-line"
+              class="w-4 h-4 text-vermilion group-hover/archive:rotate-6 transition-transform"
+            />
+            查看完整曲库
+          </a>
+        </div>
+      )
+    }
+  </section>
 </BaseLayout>

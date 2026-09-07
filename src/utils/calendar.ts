@@ -24,11 +24,15 @@ export function getCalendarGrid(year: number, monthIndex: number) {
   };
 }
 
-// 将当月的音乐数组转换为以日期 (日) 为键的 Map
+// 将当月的音乐数组转换为以日期（日）为键的 Map。
+// 同一天可以收录多首歌，不应由后一条覆盖前一条。
 export function buildMusicMap(musicList: ResolvedMusicTrack[]) {
-  const musicMap = new Map<number, ResolvedMusicTrack>();
+  const musicMap = new Map<number, ResolvedMusicTrack[]>();
   for (const post of musicList) {
-    musicMap.set(post.data.recordedAt.getDate(), post);
+    const day = post.data.recordedAt.getDate();
+    const tracks = musicMap.get(day) ?? [];
+    tracks.push(post);
+    musicMap.set(day, tracks);
   }
   return musicMap;
 }

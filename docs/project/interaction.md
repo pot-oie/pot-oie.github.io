@@ -64,6 +64,9 @@ lifecycle entry point.
   Closing the tab ends the访问会话.
 - `pot-search-debug`: optional localStorage debug flag. When set to `1`, final
   sanitized analytics events are logged in the console. It stores no metrics.
+- `pot:music-calendar-scroll`: short-lived `sessionStorage` position used to
+  preserve the viewer's offset relative to the Music calendar while switching
+  between month routes. It is consumed once and expires after 30 seconds.
 
 The removed `pot-search-metrics-v1` localStorage aggregate must not be restored.
 
@@ -152,6 +155,14 @@ query-parameter restoration. `WatchScroll.astro` owns idempotent wheel and drag
 handling for horizontal poster browsing. Movie cards toggle their short-review
 overlay on click/tap, while series cards navigate to their detail page.
 
+### Music Archive
+
+`MusicCalendar.astro` records the viewport offset relative to the calendar
+before adjacent-month or direct-month navigation and restores it after the next
+`astro:page-load`. `MusicArchive.astro` shows a compact newest-track preview by
+default, provides a reversible expand/collapse control, and temporarily reveals
+all matching rows while search or recorded-month filters are active.
+
 ### Technical Post Detail
 
 `src/layouts/TechPost.astro` composes the technical-post presentation with
@@ -208,6 +219,7 @@ Current examples:
 - Search modal scroll container.
 - Desktop series internal item list and table-of-contents sidebar in `TechPost.astro`.
 - Mobile technical-post reading toggle panels in `MobileReadingNavigation.astro`.
+- Music calendar day-detail lists on mobile and long desktop day popovers.
 
 ## Maintenance Checklist
 

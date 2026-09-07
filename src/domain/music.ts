@@ -60,3 +60,7 @@ export function sortMusicTracksByRecordedAt(
     (a, b) => b.data.recordedAt.valueOf() - a.data.recordedAt.valueOf(),
   );
 }
+
+export function getMusicTrackAnchor(trackId: string): string {
+  return "music-track-" + trackId.replace(/[^a-zA-Z0-9_-]+/g, "-");
+}

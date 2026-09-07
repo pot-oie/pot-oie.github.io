@@ -14,4 +14,8 @@ const [tracks, albums] = await Promise.all([
 const music = resolveMusicTracks(tracks, albums);
 ---
 
-<MusicCalendarView targetMonthKey={currentMonthKey} music={music} />
+<MusicCalendarView
+  targetMonthKey={currentMonthKey}
+  music={music}
+  showArchive
+/>

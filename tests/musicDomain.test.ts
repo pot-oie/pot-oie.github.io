@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  getMusicTrackAnchor,
   getStandaloneTracks,
   resolveMusicTracks,
   sortMusicTracksByRecordedAt,
@@ -30,6 +31,17 @@ test("keeps standalone ordering on recordedAt", () => {
     [],
   );
   assert.deepEqual(sortMusicTracksByRecordedAt(tracks).map((track) => track.id), ["new", "old"]);
+});
+
+test("builds stable fragment-safe music track anchors", () => {
+  assert.equal(
+    getMusicTrackAnchor("album/01 track"),
+    "music-track-album-01-track",
+  );
+  assert.equal(
+    getMusicTrackAnchor("t-h-e-p-r-o-t-e-g-e/01-guo-ji"),
+    "music-track-t-h-e-p-r-o-t-e-g-e-01-guo-ji",
+  );
 });
 
 test("reports missing albums and duplicate album track numbers", () => {

@@ -1,23 +1,34 @@
 ---
-// src/components/MusicCalendar.astro
 import { getImage } from "astro:assets";
 import { Icon } from "astro-icon/components";
-import MusicCard from "./MusicCard.astro";
-import type { ResolvedMusicTrack } from "../domain/music";
+import {
+  getMusicTrackAnchor,
+  type ResolvedMusicTrack,
+} from "../domain/music";
+
+interface MonthOption {
+  key: string;
+  label: string;
+  count: number;
+  href: string;
+}
 
 interface Props {
   title: string;
   dayNames: string[];
   firstDayOfWeek: number;
   daysInMonth: number;
-  musicMap: Map<number, ResolvedMusicTrack>;
+  musicMap: Map<number, ResolvedMusicTrack[]>;
   todayDate: number;
   trailingCellsCount: number;
   prevMonthUrl: string | null;
   nextMonthUrl: string | null;
   year: number;
-  month: number; // 1-based month
+  month: number;
+  monthKey: string;
+  monthOptions: MonthOption[];
 }
+
 const {
   title,
   dayNames,
@@ -30,395 +41,527 @@ const {
   nextMonthUrl,
   year,
   month,
+  monthKey,
+  monthOptions,
 } = Astro.props;
 
-const musicDays = Array.from(musicMap.keys()).sort((a, b) => a - b);
+const monthTrackCount = Array.from(musicMap.values()).reduce(
+  (total, tracks) => total + tracks.length,
+  0,
+);
+const activeMonthNumber = String(month).padStart(2, "0");
 ---
 
-<div
+<section
   id="music-calendar-wrapper"
   data-year={year}
   data-month={month}
-  class="max-w-4xl mx-auto py-12 relative"
+  aria-labelledby="music-calendar-title"
 >
-  {/* --- 头部 --- */}
   <div
-    class="flex justify-between items-end mb-12 border-b border-ink-900 dark:border-zinc-600 pb-4 transition-colors"
+    class="relative overflow-hidden py-4 md:py-7 mb-3 md:mb-4"
   >
-    <h2
-      class="text-4xl md:text-5xl font-serif font-bold text-ink-900 dark:text-zinc-100 leading-none transition-colors"
+    <span
+      aria-hidden="true"
+      class="absolute right-0 top-0 font-serif text-[4.75rem] md:text-[8rem] leading-none font-bold text-ink-300/10 dark:text-zinc-700/15 select-none"
     >
-      {title}
-    </h2>
+      {activeMonthNumber}
+    </span>
 
-    <div class="flex gap-2">
-      {
-        prevMonthUrl ? (
-          <a
-            href={prevMonthUrl}
-            aria-label="Previous"
-            class="p-2 text-ink-500 dark:text-zinc-300 hover:text-vermilion transition-colors"
-          >
-            <Icon name="mingcute:arrow-left-line" class="w-6 h-6" />
-          </a>
-        ) : (
-          <span class="p-2 text-ink-300 dark:text-zinc-700 cursor-not-allowed">
-            <Icon name="mingcute:arrow-left-line" class="w-6 h-6" />
-          </span>
-        )
-      }
-      {
-        nextMonthUrl ? (
-          <a
-            href={nextMonthUrl}
-            aria-label="Next"
-            class="p-2 text-ink-500 dark:text-zinc-300 hover:text-vermilion transition-colors"
-          >
-            <Icon name="mingcute:arrow-right-line" class="w-6 h-6" />
-          </a>
-        ) : (
-          <span class="p-2 text-ink-300 dark:text-zinc-700 cursor-not-allowed">
-            <Icon name="mingcute:arrow-right-line" class="w-6 h-6" />
-          </span>
-        )
-      }
+    <div class="relative min-h-20 md:min-h-28">
+      <p
+        class="flex items-center gap-2 text-[10px] md:text-xs tracking-[0.2em] md:tracking-[0.24em] uppercase text-vermilion mb-2.5 md:mb-3"
+      >
+        <Icon name="mingcute:calendar-2-line" class="w-4 h-4" />
+        Listening calendar
+      </p>
+      <h2
+        id="music-calendar-title"
+        class="text-[2rem] md:text-5xl font-serif font-bold text-ink-900 dark:text-zinc-100 leading-none"
+      >
+        {title}
+      </h2>
+      <p
+        class="mt-3 md:mt-4 text-[10px] md:text-xs tracking-[0.12em] md:tracking-[0.16em] uppercase text-ink-500 dark:text-zinc-400"
+      >
+        {monthTrackCount} {monthTrackCount === 1 ? "track" : "tracks"} · {
+          musicMap.size
+        } listening days
+      </p>
     </div>
   </div>
 
-  {/* --- 星期表头 --- */}
-  <div class="grid grid-cols-7 mb-4">
+  <nav
+    class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] gap-2 mb-3 md:mb-4"
+    aria-label="切换收录月份"
+  >
+    {
+      prevMonthUrl ? (
+        <a
+          href={prevMonthUrl}
+          aria-label="较早月份"
+          class="grid place-items-center h-11 md:h-10 border border-ink-300/70 dark:border-zinc-700 text-ink-700 dark:text-zinc-300 hover:border-vermilion hover:text-vermilion transition-colors"
+        >
+          <Icon name="mingcute:arrow-left-line" class="w-5 h-5" />
+        </a>
+      ) : (
+        <span
+          aria-hidden="true"
+          class="grid place-items-center h-11 md:h-10 border border-ink-300/30 dark:border-zinc-800 text-ink-300 dark:text-zinc-700"
+        >
+          <Icon name="mingcute:arrow-left-line" class="w-5 h-5" />
+        </span>
+      )
+    }
+
+    <label class="relative min-w-0">
+      <span class="sr-only">选择月份</span>
+      <select
+        data-calendar-month-select
+        class="appearance-none w-full h-11 md:h-10 pl-2.5 pr-9 md:px-10 border border-ink-300/70 dark:border-zinc-700 bg-transparent text-center text-[11px] md:text-xs tracking-[0.08em] md:tracking-[0.12em] text-ink-700 dark:text-zinc-300 outline-none focus:border-vermilion cursor-pointer transition-colors"
+      >
+        {
+          monthOptions.map((option) => (
+            <option
+              value={option.href}
+              selected={option.key === monthKey}
+            >
+              {option.label} · {option.count} 首
+            </option>
+          ))
+        }
+      </select>
+      <Icon
+        name="mingcute:down-line"
+        class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-500 dark:text-zinc-400 pointer-events-none"
+      />
+    </label>
+
+    {
+      nextMonthUrl ? (
+        <a
+          href={nextMonthUrl}
+          aria-label="较新月份"
+          class="grid place-items-center h-11 md:h-10 border border-ink-300/70 dark:border-zinc-700 text-ink-700 dark:text-zinc-300 hover:border-vermilion hover:text-vermilion transition-colors"
+        >
+          <Icon name="mingcute:arrow-right-line" class="w-5 h-5" />
+        </a>
+      ) : (
+        <span
+          aria-hidden="true"
+          class="grid place-items-center h-11 md:h-10 border border-ink-300/30 dark:border-zinc-800 text-ink-300 dark:text-zinc-700"
+        >
+          <Icon name="mingcute:arrow-right-line" class="w-5 h-5" />
+        </span>
+      )
+    }
+  </nav>
+
+  <div
+    class="grid grid-cols-7 border-t border-l border-ink-300/35 dark:border-zinc-700/70"
+    role="grid"
+    aria-label={title}
+  >
     {
       dayNames.map((day) => (
-        <div class="text-center text-xs font-sans tracking-widest text-ink-500 dark:text-zinc-500 select-none transition-colors">
+        <div
+          role="columnheader"
+          class="h-8 md:h-11 flex items-center justify-center border-r border-b border-ink-300/35 dark:border-zinc-700/70 text-[8px] md:text-[10px] tracking-[0.12em] md:tracking-[0.18em] text-ink-500 dark:text-zinc-500 select-none"
+        >
           {day}
         </div>
       ))
     }
-  </div>
 
-  {/* --- 日历网格 --- */}
-  <div
-    id="calendar-grid"
-    class="grid grid-cols-7 border-t border-l border-ink-300/50 dark:border-zinc-700 transition-colors relative z-0"
-  >
     {
       Array(firstDayOfWeek)
         .fill(null)
         .map(() => (
-          <div class="aspect-square border-r border-b border-ink-300/50 dark:border-zinc-700 transition-colors" />
+          <div
+            role="gridcell"
+            aria-hidden="true"
+            class="calendar-blank min-h-12 md:min-h-24 border-r border-b border-ink-300/35 dark:border-zinc-700/70"
+          />
         ))
     }
 
     {
       Array(daysInMonth)
         .fill(null)
-        .map(async (_, i) => {
-          const day = i + 1;
-          const post = musicMap.get(day);
-          let optimizedImage = null;
-          if (post) {
-            optimizedImage = await getImage({
-              src: post.data.coverImage,
-              width: 200,
-              height: 200,
-              format: "webp",
-            });
-          }
-
+        .map(async (_, index) => {
+          const day = index + 1;
+          const tracks = musicMap.get(day) ?? [];
+          const primaryTrack = tracks[0];
+          const optimizedImage = primaryTrack
+            ? await getImage({
+                src: primaryTrack.data.coverImage,
+                width: 120,
+                height: 120,
+                format: "webp",
+              })
+            : null;
           const isToday = day === todayDate;
-          const cellIndex = firstDayOfWeek + i;
+          const cellIndex = firstDayOfWeek + index;
           const row = Math.floor(cellIndex / 7);
-          const col = cellIndex % 7;
-
-          // 弹窗位置逻辑
-          const verticalPositionClass =
-            row < 1
-              ? "top-full mt-2"
-              : row < 2
-                ? "bottom-full mb-2 lg:top-full lg:mt-2 lg:bottom-auto lg:mb-0"
-                : "bottom-full mb-2";
-
-          const cardPositionClasses = [
-            // 移动端仅首行向下；桌面端前2行向下，其余向上
-            verticalPositionClass,
-
-            // 列逻辑：防止左右溢出
-            col < 1
-              ? "left-0 origin-left" // 最左侧：左对齐
-              : col > 5
-                ? "right-0 origin-right" // 最右侧：右对齐
-                : "left-1/2 -translate-x-1/2 origin-center", // 中间：居中
-          ];
+          const column = cellIndex % 7;
+          const popupVerticalPosition =
+            row < 2 ? "top-full mt-2" : "bottom-full mb-2";
+          const popupPosition =
+            column === 0
+              ? "left-1"
+              : column === 6
+                ? "right-1"
+                : "left-1/2 -translate-x-1/2";
+          const dayLabel =
+            tracks.length > 0
+              ? month +
+                "月" +
+                day +
+                "日，" +
+                tracks.length +
+                " 首：" +
+                tracks.map((track) => track.data.title).join("、")
+              : month + "月" + day + "日";
 
           return (
             <div
-              id={`music-cell-${day}`}
-              data-day={day}
-              class={`calendar-cell group relative aspect-square border-r border-b border-ink-300/50 dark:border-zinc-700 flex flex-col items-center justify-center transition-colors hover:bg-ink-300/10 dark:hover:bg-zinc-700/30 ${post ? "cursor-pointer" : ""}`}
+              role="gridcell"
+              tabindex={tracks.length > 0 ? "0" : undefined}
+              aria-label={dayLabel}
+              aria-haspopup={tracks.length > 0 ? "dialog" : undefined}
+              data-music-day-cell={tracks.length > 0 ? "true" : undefined}
+              class:list={[
+                "calendar-cell group relative min-h-12 md:min-h-24 border-r border-b border-ink-300/35 dark:border-zinc-700/70 p-1 md:p-2 outline-none transition-colors",
+                tracks.length > 0 &&
+                  "cursor-pointer hover:bg-ink-100/50 dark:hover:bg-zinc-800/40 focus:bg-ink-100/50 dark:focus:bg-zinc-800/40",
+              ]}
             >
-              <span class="day-number text-sm font-serif transition-colors z-10 pointer-events-none text-ink-700 dark:text-zinc-400 group-hover:text-ink-900 dark:group-hover:text-zinc-200">
+              <span
+                class:list={[
+                  "relative z-10 grid place-items-center w-4 h-4 md:w-5 md:h-5 text-[9px] md:text-xs font-serif",
+                  isToday
+                    ? "rounded-full bg-vermilion text-white"
+                    : "text-ink-500 dark:text-zinc-400",
+                ]}
+              >
                 {day}
               </span>
 
-              {post && optimizedImage ? (
+              {primaryTrack && optimizedImage && (
                 <>
-                  {/* 圆点指示器 */}
-                  <div class="indicator absolute w-8 h-8 md:w-12 md:h-12 rounded-full border border-ink-300/50 dark:border-zinc-600/50 transition-all pointer-events-none" />
+                  <div
+                    class="absolute w-6 right-1 bottom-1 md:w-12 md:right-2 md:bottom-2 aspect-square rounded-full bg-ink-900 dark:bg-zinc-950 shadow-sm transition-transform duration-300 group-hover:rotate-6 group-focus:rotate-6"
+                  >
+                    <img
+                      src={optimizedImage.src}
+                      alt=""
+                      width="120"
+                      height="120"
+                      loading="lazy"
+                      class="absolute inset-[18%] w-[64%] h-[64%] rounded-full object-cover"
+                    />
+                    <span
+                      class="absolute inset-[44%] rounded-full bg-white dark:bg-zinc-300"
+                    />
+                  </div>
+
+                  {tracks.length > 1 && (
+                    <span class="absolute right-1 top-1 md:right-2 md:top-2 min-w-5 h-5 px-1 grid place-items-center rounded-full bg-vermilion text-white text-[9px] font-sans">
+                      +{tracks.length - 1}
+                    </span>
+                  )}
 
                   <div
-                    class={`music-popup absolute z-100 w-max transition-all duration-300 ease-out 
-                              opacity-0 invisible pointer-events-none scale-95 
-                              /* PC Hover 逻辑 */
-                              lg:group-hover:opacity-100 lg:group-hover:visible lg:group-hover:pointer-events-auto lg:group-hover:scale-100
-                              /* Mobile Active 逻辑 */
-                              group-[.is-active]:opacity-100 group-[.is-active]:visible group-[.is-active]:pointer-events-auto group-[.is-active]:scale-100 
-                              ${cardPositionClasses.join(" ")}`}
+                    data-lenis-prevent
+                    class:list={[
+                      "music-day-popup absolute z-50 w-52 md:w-60 p-3 bg-white dark:bg-zinc-900 border border-ink-300 dark:border-zinc-700 shadow-xl opacity-0 invisible pointer-events-none translate-y-1 transition-all duration-200 group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto group-hover:translate-y-0 group-focus:opacity-100 group-focus:visible group-focus:pointer-events-auto group-focus:translate-y-0",
+                      popupVerticalPosition,
+                      popupPosition,
+                    ]}
                   >
-                    <MusicCard post={post} optimizedImage={optimizedImage} />
+                    <p class="mb-2 text-[9px] tracking-[0.2em] uppercase text-vermilion">
+                      {year}.{activeMonthNumber}.{String(day).padStart(2, "0")}
+                    </p>
+                    <div class="divide-y divide-ink-300/30 dark:divide-zinc-800">
+                      {tracks.map((track) => (
+                        <a
+                          href={"/music/#" + getMusicTrackAnchor(track.id)}
+                          class="group/track flex items-center gap-2 py-2 first:pt-0 last:pb-0 min-w-0 hover:text-vermilion"
+                        >
+                          <span class="grow min-w-0">
+                            <h3 class="font-serif text-sm font-bold text-ink-900 dark:text-zinc-100 truncate group-hover/track:text-vermilion transition-colors">
+                              {track.data.title}
+                            </h3>
+                            <p class="mt-0.5 text-[10px] tracking-wider uppercase text-ink-500 dark:text-zinc-400 truncate">
+                              {track.data.artist}
+                            </p>
+                          </span>
+                          <Icon
+                            name="mingcute:arrow-right-line"
+                            class="w-3.5 h-3.5 shrink-0 text-ink-300 dark:text-zinc-600 group-hover/track:text-vermilion transition-colors"
+                          />
+                        </a>
+                      ))}
+                    </div>
                   </div>
                 </>
-              ) : null}
+              )}
             </div>
           );
         })
     }
+
     {
       Array(trailingCellsCount)
         .fill(null)
         .map(() => (
-          <div class="aspect-square border-r border-b border-ink-300/50 dark:border-zinc-700 transition-colors" />
+          <div
+            role="gridcell"
+            aria-hidden="true"
+            class="calendar-blank min-h-12 md:min-h-24 border-r border-b border-ink-300/35 dark:border-zinc-700/70"
+          />
         ))
     }
   </div>
 
-  {/* --- 移动端控制栏 --- */}
-  {
-    musicDays.length > 0 && (
-      <div
-        id="mobile-music-controls"
-        class="lg:hidden mt-8 flex items-center justify-center gap-10 py-3 px-6 rounded-full bg-ink-300/10 dark:bg-zinc-300/10 border border-ink-200 dark:border-zinc-700 backdrop-blur-md mx-auto w-max relative z-100"
-        data-days={JSON.stringify(musicDays)}
-        data-today={todayDate}
+  <dialog
+    data-music-day-dialog
+    aria-label="当日收录"
+    class="music-day-dialog m-0 w-auto max-w-none border border-ink-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-0 text-ink-900 dark:text-zinc-100 shadow-2xl"
+  >
+    <div class="sticky top-0 z-10 flex justify-end bg-white/95 dark:bg-zinc-900/95 px-2 pt-2 backdrop-blur-sm">
+      <button
+        type="button"
+        data-music-day-dialog-close
+        aria-label="关闭当日收录"
+        class="grid size-9 place-items-center rounded-full text-ink-500 dark:text-zinc-400 hover:bg-ink-100 hover:text-vermilion dark:hover:bg-zinc-800 dark:hover:text-vermilion transition-colors"
       >
-        <button
-          id="btn-prev"
-          class="text-ink-500 dark:text-zinc-300 hover:text-vermilion active:scale-90 active:text-vermilion transition-all cursor-pointer touch-manipulation disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100 disabled:hover:text-ink-500 dark:disabled:hover:text-zinc-400"
-        >
-          <Icon
-            name="mingcute:skip-previous-line"
-            class="w-6 h-6 pointer-events-none"
-          />
-        </button>
+        <Icon name="mingcute:close-line" class="size-5" />
+      </button>
+    </div>
+    <div
+      data-music-day-dialog-content
+      data-lenis-prevent
+      tabindex="0"
+      aria-label="当日曲目列表"
+      class="px-4 pb-4 outline-none"
+    ></div>
+  </dialog>
 
-        <button
-          id="btn-toggle"
-          class="flex flex-col items-center gap-1 text-ink-800 dark:text-zinc-200 active:scale-90 transition-all cursor-pointer touch-manipulation"
-        >
-          <Icon
-            name="mingcute:eye-close-line"
-            id="icon-show"
-            class="w-6 h-6 block pointer-events-none"
-          />
-          <Icon
-            name="mingcute:eye-2-line"
-            id="icon-hide"
-            class="w-6 h-6 hidden text-vermilion pointer-events-none"
-          />
-        </button>
-
-        <button
-          id="btn-next"
-          class="text-ink-500 dark:text-zinc-300 hover:text-vermilion active:scale-90 active:text-vermilion transition-all cursor-pointer touch-manipulation disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100 disabled:hover:text-ink-500 dark:disabled:hover:text-zinc-400"
-        >
-          <Icon
-            name="mingcute:skip-forward-line"
-            class="w-6 h-6 pointer-events-none"
-          />
-        </button>
-      </div>
+  {
+    monthTrackCount === 0 && (
+      <p class="mt-4 text-sm text-ink-500 dark:text-zinc-400">
+        这个月还没有收录。可以从上方切换到其他月份，或继续浏览下方的全部曲目。
+      </p>
     )
   }
-</div>
+</section>
 
 <style>
-  .calendar-cell.is-active {
-    z-index: 50;
+  .calendar-blank {
+    background-image: linear-gradient(
+      135deg,
+      transparent 48%,
+      rgb(var(--color-rgb-ink-300) / 0.08) 49%,
+      rgb(var(--color-rgb-ink-300) / 0.08) 51%,
+      transparent 52%
+    );
   }
 
-  .calendar-cell.is-active .music-popup {
-    opacity: 1 !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
+  .calendar-cell:focus {
+    z-index: 40;
   }
 
-  .calendar-cell.is-active .indicator {
-    border-color: rgb(var(--color-rgb-vermilion) / 1);
-    transform: scale(1.1);
+  @media (max-width: 767px) {
+    .music-day-popup {
+      display: none !important;
+    }
+
+    .music-day-dialog {
+      position: fixed;
+      inset: auto max(0.75rem, env(safe-area-inset-right))
+        max(0.75rem, env(safe-area-inset-bottom))
+        max(0.75rem, env(safe-area-inset-left));
+      width: auto;
+      max-height: calc(100vh - 1.5rem);
+      max-height: calc(100dvh - 1.5rem);
+      overflow: hidden;
+      overscroll-behavior: contain;
+      box-sizing: border-box;
+    }
+
+    .music-day-dialog[open] {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .music-day-dialog [data-music-day-dialog-content] {
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .music-day-dialog::backdrop {
+      background: rgb(var(--color-rgb-ink-900) / 0.34);
+      backdrop-filter: blur(2px);
+    }
+  }
+
+  @media (min-width: 768px) {
+    .music-day-dialog {
+      display: none;
+    }
+
+    .music-day-popup {
+      max-height: min(20rem, calc(100vh - 2rem));
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
   }
 
   @media (hover: hover) {
     .calendar-cell:hover {
-      z-index: 50;
-    }
-    .calendar-cell:hover .music-popup {
-      opacity: 1;
-      visibility: visible;
-      pointer-events: auto;
-    }
-    .calendar-cell:hover .indicator {
-      border-color: rgb(var(--color-rgb-vermilion) / 0.5);
+      z-index: 40;
     }
   }
 </style>
 
 <script>
-  function highlightToday() {
-    const wrapper = document.getElementById("music-calendar-wrapper");
-    if (!wrapper) return;
+  const MUSIC_SCROLL_KEY = "pot:music-calendar-scroll";
 
-    // 获取数据 (处理 undefined)
-    const setYear = wrapper.dataset.year || "0";
-    const setMonth = wrapper.dataset.month || "0";
-
-    // 获取当前时间
-    const now = new Date();
-    const currentYear = String(now.getFullYear());
-    const currentMonth = String(now.getMonth() + 1);
-    const currentDate = now.getDate();
-
-    // 只有“日历显示的年月”等于“现实世界的年月”时高亮
-    if (setYear === currentYear && setMonth === currentMonth) {
-      const selector = `.calendar-cell[data-day="${currentDate}"] .day-number`;
-      const dateCellNumber = document.querySelector(selector);
-
-      if (dateCellNumber) {
-        // 移除原基础颜色 AND 悬停变色 (group-hover)
-        dateCellNumber.classList.remove(
-          "text-ink-700",
-          "dark:text-zinc-400",
-          "group-hover:text-ink-900",
-          "dark:group-hover:text-zinc-200",
-        );
-
-        // 添加高亮样式 (朱红色 + 加粗 + 放大)
-        dateCellNumber.classList.add(
-          "text-vermilion",
-          "font-bold",
-          "scale-110",
-        );
-      }
+  function saveCalendarScrollPosition(wrapper: HTMLElement) {
+    try {
+      sessionStorage.setItem(
+        MUSIC_SCROLL_KEY,
+        JSON.stringify({
+          offset: window.scrollY - wrapper.offsetTop,
+          savedAt: Date.now(),
+        }),
+      );
+    } catch {
+      // Storage can be unavailable in restricted browser modes.
     }
   }
 
-  function initMobileControls() {
-    highlightToday();
-    const controls = document.getElementById("mobile-music-controls");
-    if (!controls) return;
-
-    const musicDays = JSON.parse(controls.dataset.days || "[]");
-    const todayDate = parseInt(controls.dataset.today || "1");
-
-    if (musicDays.length === 0) return;
-
-    const btnPrev = document.getElementById("btn-prev") as HTMLButtonElement;
-    const btnNext = document.getElementById("btn-next") as HTMLButtonElement;
-    const btnToggle = document.getElementById("btn-toggle");
-    const iconShow = document.getElementById("icon-show");
-    const iconHide = document.getElementById("icon-hide");
-
-    let isVisible = false;
-
-    const findClosestIndex = () => {
-      let foundIndex = -1;
-      for (let i = 0; i < musicDays.length; i++) {
-        if (musicDays[i] <= todayDate) {
-          foundIndex = i;
-        } else {
-          break;
-        }
-      }
-      return foundIndex === -1 ? 0 : foundIndex;
-    };
-
-    let currentIndex = findClosestIndex();
-
-    const updateUI = () => {
-      document.querySelectorAll(".calendar-cell.is-active").forEach((el) => {
-        el.classList.remove("is-active");
-      });
-
-      if (isVisible) {
-        const currentDay = musicDays[currentIndex];
-        const targetCell = document.getElementById(`music-cell-${currentDay}`);
-        if (targetCell) targetCell.classList.add("is-active");
-        iconShow?.classList.add("hidden");
-        iconHide?.classList.remove("hidden");
-      } else {
-        iconShow?.classList.remove("hidden");
-        iconHide?.classList.add("hidden");
-      }
-
-      if (btnPrev) btnPrev.disabled = currentIndex === 0;
-      if (btnNext) btnNext.disabled = currentIndex === musicDays.length - 1;
-    };
-
-    updateUI();
-
-    btnToggle?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      isVisible = !isVisible;
-      updateUI();
-    });
-
-    btnPrev?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (currentIndex > 0) {
-        currentIndex--;
-        isVisible = true;
-        updateUI();
-      }
-    });
-
-    btnNext?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (currentIndex < musicDays.length - 1) {
-        currentIndex++;
-        isVisible = true;
-        updateUI();
-      }
-    });
-
-    const cells = document.querySelectorAll('[id^="music-cell-"]');
-    cells.forEach((cell) => {
-      cell.addEventListener("click", (e) => {
-        if (window.matchMedia("(hover: none)").matches) {
-          e.stopPropagation();
-          const day = parseInt(cell.id.replace("music-cell-", ""));
-          const index = musicDays.indexOf(day);
-          if (index !== -1) {
-            currentIndex = index;
-            isVisible = !cell.classList.contains("is-active");
-            updateUI();
-          }
-        }
-      });
-    });
-
-    document.addEventListener("click", (e) => {
-      const target = e.target as HTMLElement;
+  function restoreCalendarScrollPosition(wrapper: HTMLElement) {
+    try {
+      const raw = sessionStorage.getItem(MUSIC_SCROLL_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(MUSIC_SCROLL_KEY);
+      const state = JSON.parse(raw) as { offset?: number; savedAt?: number };
       if (
-        !controls.contains(target) &&
-        !target.closest(".music-card-content") &&
-        !target.closest('[id^="music-cell-"]')
+        !Number.isFinite(state.offset) ||
+        !Number.isFinite(state.savedAt) ||
+        Date.now() - Number(state.savedAt) > 30_000
       ) {
-        if (isVisible) {
-          isVisible = false;
-          updateUI();
-        }
+        return;
       }
-    });
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          window.scrollTo({
+            top: Math.max(0, wrapper.offsetTop + Number(state.offset)),
+            behavior: "instant",
+          });
+        });
+      });
+    } catch {
+      // Keep the browser's normal scroll behavior if restoration fails.
+    }
   }
 
-  document.addEventListener("astro:page-load", initMobileControls);
-  document.addEventListener("DOMContentLoaded", initMobileControls);
+  function initCalendarMonthSelect() {
+    document
+      .querySelectorAll<HTMLElement>(
+        "#music-calendar-wrapper:not([data-navigation-initialized])",
+      )
+      .forEach((wrapper) => {
+        wrapper.dataset.navigationInitialized = "true";
+        restoreCalendarScrollPosition(wrapper);
+
+        wrapper
+          .querySelectorAll<HTMLAnchorElement>(
+            'nav[aria-label="切换收录月份"] a[href]',
+          )
+          .forEach((link) => {
+            link.addEventListener("click", () => {
+              saveCalendarScrollPosition(wrapper);
+            });
+          });
+
+        const select = wrapper.querySelector<HTMLSelectElement>(
+          "[data-calendar-month-select]",
+        );
+        if (!select) return;
+        select.dataset.initialized = "true";
+        select.addEventListener("change", () => {
+          if (select.value) {
+            saveCalendarScrollPosition(wrapper);
+            window.location.assign(select.value);
+          }
+        });
+      });
+  }
+
+  function initMobileDayDialog() {
+    document
+      .querySelectorAll<HTMLElement>(
+        "#music-calendar-wrapper:not([data-dialog-initialized])",
+      )
+      .forEach((wrapper) => {
+        wrapper.dataset.dialogInitialized = "true";
+        const dialog = wrapper.querySelector<HTMLDialogElement>(
+          "[data-music-day-dialog]",
+        );
+        const content = dialog?.querySelector<HTMLElement>(
+          "[data-music-day-dialog-content]",
+        );
+        const closeButton = dialog?.querySelector<HTMLButtonElement>(
+          "[data-music-day-dialog-close]",
+        );
+        if (!dialog || !content || !closeButton) return;
+
+        let trigger: HTMLElement | null = null;
+        const closeDialog = () => {
+          dialog.close();
+          trigger?.focus();
+        };
+
+        wrapper
+          .querySelectorAll<HTMLElement>("[data-music-day-cell]")
+          .forEach((cell) => {
+            cell.addEventListener("click", () => {
+              if (!window.matchMedia("(max-width: 767px)").matches) return;
+              const source = cell.querySelector<HTMLElement>(
+                ".music-day-popup",
+              );
+              if (!source) return;
+              trigger = cell;
+              content.replaceChildren(...Array.from(source.childNodes).map(
+                (node) => node.cloneNode(true),
+              ));
+              dialog.showModal();
+              closeButton.focus();
+            });
+          });
+
+        closeButton.addEventListener("click", closeDialog);
+        dialog.addEventListener("click", (event) => {
+          if (event.target === dialog) closeDialog();
+        });
+        dialog.addEventListener("cancel", () => {
+          requestAnimationFrame(() => trigger?.focus());
+        });
+      });
+  }
+
+  function initMusicCalendar() {
+    initCalendarMonthSelect();
+    initMobileDayDialog();
+  }
+
+  document.addEventListener("astro:page-load", initMusicCalendar);
+  document.addEventListener("DOMContentLoaded", initMusicCalendar);
 </script>

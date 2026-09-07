@@ -4,6 +4,7 @@ import { Image } from "astro:assets";
 import { Icon } from "astro-icon/components";
 import QRCodeTooltip from "./QRCodeTooltip.astro";
 import {
+  getMusicTrackAnchor,
   getStandaloneTracks,
   sortMusicTracksByRecordedAt,
   type ResolvedMusicTrack,
@@ -12,24 +13,49 @@ import {
 export interface Props {
   music: ResolvedMusicTrack[];
   limit?: number;
+  showDate?: boolean;
+  showDay?: boolean;
+  lazyImages?: boolean;
+  archiveOffset?: number;
+  previewLimit?: number;
 }
 
-const { music: allMusic, limit } = Astro.props;
+const {
+  music: allMusic,
+  limit,
+  showDate = false,
+  showDay = false,
+  lazyImages = false,
+  archiveOffset = 0,
+  previewLimit,
+} = Astro.props;
 const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
   .slice(0, limit);
 ---
 
 <div class="flex flex-col">
   {
-    sortedMusic.map((song) => (
+    sortedMusic.map((song, index) => (
       <article
+        id={getMusicTrackAnchor(song.id)}
         data-music-item
-        data-id={song.data.title}
+        data-id={song.id}
         data-title={song.data.title}
         data-artist={song.data.artist}
+        data-search={(song.data.title + " " + song.data.artist).toLocaleLowerCase()}
+        data-month-key={
+          song.data.recordedAt.getFullYear() +
+          "-" +
+          String(song.data.recordedAt.getMonth() + 1).padStart(2, "0")
+        }
         data-cover={song.data.coverImage.src}
         data-audio-url={song.data.audioPreview}
-        class="group flex items-center gap-4 md:gap-5 py-4 border-b border-ink-300/20 dark:border-zinc-800 last:border-0 transition-all duration-500 md:hover:pl-3"
+        data-music-overflow={
+          previewLimit !== undefined && archiveOffset + index >= previewLimit
+            ? ""
+            : undefined
+        }
+        class="group flex items-center gap-3 md:gap-5 py-3.5 md:py-4 border-b border-ink-300/20 dark:border-zinc-800 last:border-0 transition-all duration-500 md:hover:pl-3"
       >
         {/* === 1. 封面区域 === */}
         <div
@@ -43,15 +69,15 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
             width={120}
             height={120}
             format="webp"
-            loading="eager"
-            class="music-cover relative z-10 w-14 h-14 md:w-16 md:h-16 rounded-sm object-cover filter grayscale contrast-125 transition-all duration-500 shadow-sm md:group-hover:grayscale-0 md:group-hover:contrast-100 md:group-hover:shadow-md active:scale-95 group-[.is-playing]:grayscale-0 group-[.is-playing]:contrast-100 group-[.is-playing]:shadow-md"
+            loading={lazyImages ? "lazy" : "eager"}
+            class="music-cover relative z-10 w-12 h-12 md:w-16 md:h-16 rounded-sm object-cover filter grayscale contrast-125 transition-all duration-500 shadow-sm md:group-hover:grayscale-0 md:group-hover:contrast-100 md:group-hover:shadow-md active:scale-95 group-[.is-playing]:grayscale-0 group-[.is-playing]:contrast-100 group-[.is-playing]:shadow-md"
           />
         </div>
 
         {/* === 2. 中间文字与极简控制台 === */}
         <div class="grow min-w-0 flex flex-col justify-center gap-1 relative z-20 pointer-events-none md:pointer-events-auto">
           <h4
-            class="text-base md:text-lg font-serif font-bold text-ink-900 dark:text-zinc-200 truncate transition-colors duration-300 md:group-hover:text-vermilion group-[.is-playing]:text-vermilion"
+            class="text-[0.95rem] md:text-lg font-serif font-bold text-ink-900 dark:text-zinc-200 truncate transition-colors duration-300 md:group-hover:text-vermilion group-[.is-playing]:text-vermilion"
             title={song.data.title}
           >
             {song.data.title}
@@ -114,10 +140,29 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
               </div>
             )}
           </div>
+          {
+            (showDate || showDay) && (
+              <time
+                datetime={song.data.recordedAt.toISOString()}
+                class="text-[10px] font-sans tracking-[0.12em] text-ink-500 dark:text-zinc-500 uppercase"
+              >
+                {
+                  showDay
+                    ? String(song.data.recordedAt.getDate()).padStart(2, "0") +
+                      " 日"
+                    : song.data.recordedAt.toLocaleDateString("zh-CN", {
+                        year: "numeric",
+                        month: "2-digit",
+                        day: "2-digit",
+                      })
+                }
+              </time>
+            )
+          }
         </div>
 
         {/* === 3. 最右侧链接与二维码区域 === */}
-        <div class="flex gap-3 items-center transition-all duration-500 opacity-100 translate-x-0 md:opacity-0 md:translate-x-4 md:group-hover:opacity-100 md:group-hover:translate-x-0 z-30">
+        <div class="flex gap-2 md:gap-3 items-center transition-all duration-500 opacity-100 translate-x-0 md:opacity-0 md:translate-x-4 md:group-hover:opacity-100 md:group-hover:translate-x-0 z-30">
           {/* 1. Spotify */}
           {song.data.links?.spotify && (
             <a
@@ -127,7 +172,7 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
               aria-label="Spotify"
               class="block text-ink-300 dark:text-zinc-500 transition-all duration-300 hover:text-vermilion hover:scale-110 active:text-vermilion active:scale-90"
             >
-              <Icon name="mingcute:spotify-line" class="w-5 h-5" />
+              <Icon name="mingcute:spotify-line" class="w-[1.125rem] h-[1.125rem] md:w-5 md:h-5" />
             </a>
           )}
 
@@ -191,6 +236,18 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
     ))
   }
 </div>
+
+<style>
+  article {
+    scroll-margin-top: 6rem;
+  }
+
+  article:target {
+    padding-left: 0.75rem;
+    background: rgb(var(--color-rgb-vermilion) / 0.04);
+    box-shadow: inset 2px 0 0 rgb(var(--color-rgb-vermilion) / 0.8);
+  }
+</style>
 
 <script>
   import QRCode from "qrcode";

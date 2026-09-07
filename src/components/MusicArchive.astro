@@ -1,0 +1,332 @@
+---
+import { Icon } from "astro-icon/components";
+import RecentMusic from "./RecentMusic.astro";
+import {
+  getStandaloneTracks,
+  sortMusicTracksByRecordedAt,
+  type ResolvedMusicTrack,
+} from "../domain/music";
+
+interface Props {
+  music: ResolvedMusicTrack[];
+}
+
+interface MusicMonthGroup {
+  key: string;
+  year: number;
+  month: number;
+  label: string;
+  tracks: ResolvedMusicTrack[];
+}
+
+const { music } = Astro.props;
+const tracks = sortMusicTracksByRecordedAt(getStandaloneTracks(music));
+const groupMap = new Map<string, MusicMonthGroup>();
+
+tracks.forEach((track) => {
+  const date = track.data.recordedAt;
+  const year = date.getFullYear();
+  const month = date.getMonth() + 1;
+  const key = year + "-" + String(month).padStart(2, "0");
+  const group = groupMap.get(key) ?? {
+    key,
+    year,
+    month,
+    label: year + "." + String(month).padStart(2, "0"),
+    tracks: [],
+  };
+  group.tracks.push(track);
+  groupMap.set(key, group);
+});
+
+const groups = Array.from(groupMap.values());
+const years = Array.from(new Set(groups.map((group) => group.year)));
+const archivePreviewLimit = 8;
+let archiveTrackOffset = 0;
+---
+
+<section
+  id="music-archive"
+  class="mt-14 md:mt-20 border-t border-ink-900 dark:border-zinc-700 pt-7 md:pt-12 scroll-mt-20 md:scroll-mt-24"
+>
+  <div class="mb-5 md:mb-7">
+    <p class="text-xs tracking-[0.24em] uppercase text-vermilion mb-2">
+      Complete listening log
+    </p>
+    <h2
+      class="font-serif text-[1.75rem] md:text-4xl font-bold text-ink-900 dark:text-zinc-100"
+    >
+      全部收录
+    </h2>
+  </div>
+
+  <div
+    data-music-archive
+    class="rounded-sm bg-white/30 dark:bg-zinc-900/20 px-3 md:px-6"
+  >
+    <div
+      class="flex flex-col md:flex-row gap-2.5 md:gap-3 py-4 md:py-5"
+    >
+      <label class="relative grow">
+        <span class="sr-only">搜索歌曲或音乐人</span>
+        <Icon
+          name="mingcute:search-line"
+          class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-500 dark:text-zinc-400 pointer-events-none"
+        />
+        <input
+          data-music-search
+          type="search"
+          placeholder="搜索歌曲或音乐人"
+          class="w-full h-10 pl-10 pr-4 rounded-sm border border-ink-300/60 dark:border-zinc-700 bg-transparent text-sm text-ink-900 dark:text-zinc-100 placeholder:text-ink-300 dark:placeholder:text-zinc-600 outline-none focus:border-vermilion transition-colors"
+        />
+      </label>
+
+      <label class="relative shrink-0">
+        <span class="sr-only">按收录时间筛选</span>
+        <select
+          data-music-time
+          class="appearance-none w-full md:w-48 h-10 pl-3 pr-10 rounded-sm border border-ink-300/60 dark:border-zinc-700 bg-transparent text-sm text-ink-700 dark:text-zinc-300 outline-none focus:border-vermilion transition-colors cursor-pointer"
+        >
+          <option value="">全部时间</option>
+          {
+            years.map((year) => (
+              <optgroup label={String(year)}>
+                {groups
+                  .filter((group) => group.year === year)
+                  .map((group) => (
+                    <option value={group.key}>
+                      {String(group.month).padStart(2, "0")} 月 ·{" "}
+                      {group.tracks.length} 首
+                    </option>
+                  ))}
+              </optgroup>
+            ))
+          }
+        </select>
+        <Icon
+          name="mingcute:down-line"
+          class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-500 dark:text-zinc-400 pointer-events-none"
+        />
+      </label>
+    </div>
+
+    <div
+      data-music-filter-status
+      class="hidden items-center justify-between py-3 text-xs tracking-wider text-ink-500 dark:text-zinc-500"
+      aria-live="polite"
+    >
+      <p>找到 <span data-music-result-count>{tracks.length}</span> 首</p>
+      <button
+        data-music-reset
+        type="button"
+        class="flex items-center gap-1 hover:text-vermilion transition-colors cursor-pointer"
+      >
+        <Icon name="mingcute:refresh-2-line" class="w-3.5 h-3.5" />
+        重置
+      </button>
+    </div>
+
+    <div data-music-list>
+      {
+        groups.map((group) => {
+          const groupOffset = archiveTrackOffset;
+          archiveTrackOffset += group.tracks.length;
+          return (
+          <section
+            data-music-group
+            data-month-key={group.key}
+            data-total-count={group.tracks.length}
+            aria-labelledby={"music-group-" + group.key}
+            class="py-5 md:py-7"
+          >
+            <header class="flex items-baseline justify-between gap-4 mb-2">
+              <h3
+                id={"music-group-" + group.key}
+                class="font-serif text-xl md:text-2xl font-bold text-ink-900 dark:text-zinc-100"
+              >
+                {group.label}
+              </h3>
+              <span
+                data-music-group-count
+                class="text-[10px] tracking-[0.16em] uppercase text-ink-500 dark:text-zinc-500"
+              >
+                {group.tracks.length} {group.tracks.length === 1 ? "track" : "tracks"}
+              </span>
+            </header>
+            <RecentMusic
+              music={group.tracks}
+              showDay
+              lazyImages
+              archiveOffset={groupOffset}
+              previewLimit={archivePreviewLimit}
+            />
+          </section>
+          );
+        })
+      }
+    </div>
+
+    <p
+      data-music-empty
+      class="hidden py-12 text-center font-serif text-ink-500 dark:text-zinc-400"
+    >
+      没有找到匹配的收录。
+    </p>
+
+    <div
+      data-music-toggle-wrap
+      class="flex justify-center py-4 md:py-5"
+    >
+      <button
+        data-music-toggle
+        type="button"
+        aria-expanded="false"
+        class="group/toggle inline-flex h-10 shrink-0 items-center gap-2 px-4 border border-ink-300/70 dark:border-zinc-700 bg-white/45 dark:bg-zinc-900/40 text-xs tracking-[0.12em] text-ink-700 dark:text-zinc-300 hover:border-vermilion hover:text-vermilion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vermilion transition-colors cursor-pointer"
+      >
+        <Icon
+          data-expand-icon
+          name="mingcute:down-line"
+          class="w-4 h-4 text-vermilion transition-transform group-hover/toggle:translate-y-0.5"
+        />
+        <Icon
+          data-collapse-icon
+          name="mingcute:up-line"
+          class="hidden w-4 h-4 text-vermilion transition-transform group-hover/toggle:-translate-y-0.5"
+        />
+        <span data-toggle-label>展开全部 {tracks.length} 首</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<script>
+  function initMusicArchive() {
+    document
+      .querySelectorAll<HTMLElement>(
+        "[data-music-archive]:not([data-archive-initialized])",
+      )
+      .forEach((archive) => {
+        archive.dataset.archiveInitialized = "true";
+
+        const search =
+          archive.querySelector<HTMLInputElement>("[data-music-search]");
+        const time =
+          archive.querySelector<HTMLSelectElement>("[data-music-time]");
+        const reset =
+          archive.querySelector<HTMLButtonElement>("[data-music-reset]");
+        const status = archive.querySelector<HTMLElement>(
+          "[data-music-filter-status]",
+        );
+        const count = archive.querySelector<HTMLElement>(
+          "[data-music-result-count]",
+        );
+        const empty =
+          archive.querySelector<HTMLElement>("[data-music-empty]");
+        const toggle =
+          archive.querySelector<HTMLButtonElement>("[data-music-toggle]");
+        const toggleWrap =
+          archive.querySelector<HTMLElement>("[data-music-toggle-wrap]");
+        const toggleLabel =
+          archive.querySelector<HTMLElement>("[data-toggle-label]");
+        const expandIcon =
+          archive.querySelector<HTMLElement>("[data-expand-icon]");
+        const collapseIcon =
+          archive.querySelector<HTMLElement>("[data-collapse-icon]");
+        const items = Array.from(
+          archive.querySelectorAll<HTMLElement>("[data-music-item]"),
+        );
+        const groups = Array.from(
+          archive.querySelectorAll<HTMLElement>("[data-music-group]"),
+        );
+        let expanded = false;
+
+        const updateToggle = (hasFilters: boolean) => {
+          toggleWrap?.classList.toggle("hidden", hasFilters);
+          if (!toggle) return;
+          toggle.setAttribute("aria-expanded", String(expanded));
+          if (toggleLabel) {
+            toggleLabel.textContent = expanded
+              ? "收起列表"
+              : "展开全部 " + items.length + " 首";
+          }
+          expandIcon?.classList.toggle("hidden", expanded);
+          collapseIcon?.classList.toggle("hidden", !expanded);
+        };
+
+        const applyFilters = () => {
+          const query = search?.value.trim().toLocaleLowerCase() ?? "";
+          const selectedTime = time?.value ?? "";
+          const hasFilters = Boolean(query || selectedTime);
+          let visible = 0;
+
+          items.forEach((item) => {
+            const matchesFilter =
+              (!query || item.dataset.search?.includes(query)) &&
+              (!selectedTime || item.dataset.monthKey === selectedTime);
+            const matches =
+              matchesFilter &&
+              (hasFilters ||
+                expanded ||
+                !item.hasAttribute("data-music-overflow"));
+            item.dataset.filterMatch = String(matchesFilter);
+            item.hidden = !matches;
+            item.style.display = matches ? "" : "none";
+            if (matches) visible += 1;
+          });
+
+          groups.forEach((group) => {
+            const groupItems = Array.from(
+              group.querySelectorAll<HTMLElement>("[data-music-item]"),
+            );
+            const visibleItems = groupItems.filter((item) => !item.hidden);
+            const matchingItems = groupItems.filter(
+              (item) => item.dataset.filterMatch === "true",
+            );
+            const groupCount = group.querySelector<HTMLElement>(
+              "[data-music-group-count]",
+            );
+            const hasVisibleItems = visibleItems.length > 0;
+            if (groupCount) {
+              const displayedCount = hasFilters
+                ? matchingItems.length
+                : Number(group.dataset.totalCount ?? groupItems.length);
+              groupCount.textContent =
+                displayedCount +
+                (displayedCount === 1 ? " track" : " tracks");
+            }
+            group.hidden = !hasVisibleItems;
+            group.style.display = hasVisibleItems ? "" : "none";
+          });
+
+          if (count) count.textContent = String(visible);
+          empty?.classList.toggle("hidden", visible !== 0);
+          status?.classList.toggle("hidden", !hasFilters);
+          status?.classList.toggle("flex", hasFilters);
+          updateToggle(hasFilters);
+        };
+
+        search?.addEventListener("input", applyFilters);
+        time?.addEventListener("change", applyFilters);
+        toggle?.addEventListener("click", () => {
+          expanded = !expanded;
+          applyFilters();
+          if (!expanded) {
+            requestAnimationFrame(() => {
+              toggle.scrollIntoView({ behavior: "smooth", block: "center" });
+            });
+          }
+        });
+        reset?.addEventListener("click", () => {
+          if (search) search.value = "";
+          if (time) time.value = "";
+          applyFilters();
+          search?.focus();
+        });
+
+        applyFilters();
+      });
+  }
+
+  document.addEventListener("astro:page-load", initMusicArchive);
+  document.addEventListener("DOMContentLoaded", initMusicArchive);
+</script>
