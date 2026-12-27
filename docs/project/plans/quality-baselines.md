@@ -1,18 +1,15 @@
 # Project Quality Baselines
 
-Status: Parked
+Status: Implemented
 
-Former priority: P2
+The approved scope now lives in [testing](../testing.md),
+[performance](../performance.md) and [accessibility](../accessibility.md).
+See [deployment](../deployment.md) for the release and rollback workflow,
+and [content model](../content-model.md) for calendar rules.
 
-## Goal
+## Original scope
 
-Establish maintained project-level documentation for testing, performance
-budgets, and accessibility.
-
-These are three separate workstreams. They may share measurements and CI
-context, but each should be handled in its own conversation.
-
-## Testing Documentation
+### Testing Documentation
 
 Define:
 
@@ -24,7 +21,7 @@ Define:
 
 The expected durable document is `docs/project/testing.md`.
 
-## Performance Budget Documentation
+### Performance Budget Documentation
 
 Measure the current production build before choosing budgets. Define:
 
@@ -37,7 +34,7 @@ Measure the current production build before choosing budgets. Define:
 The expected durable document is `docs/project/performance.md`. Do not add a
 blocking CI budget before a measured baseline and exception policy exist.
 
-## Accessibility Documentation
+### Accessibility Documentation
 
 Audit representative site-shell, archive, article, search, media, and
 interactive-demo experiences. Define:
@@ -49,31 +46,3 @@ interactive-demo experiences. Define:
 - manual and automated verification responsibilities
 
 The expected durable document is `docs/project/accessibility.md`.
-
-## Shared Restart Conditions
-
-- Select representative pages and environments before measuring.
-- Separate existing known debt from the standard expected for new changes.
-- Prefer documented, repeatable checks over aspirational requirements that
-  cannot yet be verified.
-- Update `docs/project/README.md` only as each durable document is created.
-
-## Context For Future Conversations
-
-Read:
-
-- `docs/project/architecture.md`
-- `docs/project/components.md`
-- `docs/project/interaction.md`
-- `docs/project/styling.md`
-- `docs/project/scripts.md`
-- `docs/project/deployment.md`
-
-Inspect:
-
-- `package.json`
-- `.github/workflows/ci.yml`
-- `tests`
-- representative generated pages and client bundles
-
-Do not combine all three workstreams into one implementation conversation.

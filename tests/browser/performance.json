@@ -1,0 +1,58 @@
+{
+  "home": {
+    "html": 18753,
+    "js": 27767,
+    "css": 135689,
+    "image": 546537,
+    "font": 726968,
+    "other": 0
+  },
+  "article": {
+    "html": 7805,
+    "js": 20711,
+    "css": 137431,
+    "image": 11143,
+    "font": 179560,
+    "other": 0
+  },
+  "code": {
+    "html": 23590,
+    "js": 23837,
+    "css": 137431,
+    "image": 11143,
+    "font": 1000084,
+    "other": 0
+  },
+  "interactive": {
+    "html": 24896,
+    "js": 214348,
+    "css": 139176,
+    "image": 566725,
+    "font": 849884,
+    "other": 0
+  },
+  "music": {
+    "html": 29747,
+    "js": 27767,
+    "css": 135689,
+    "image": 50095,
+    "font": 698816,
+    "other": 0
+  },
+  "watch": {
+    "html": 14478,
+    "js": 17138,
+    "css": 135689,
+    "image": 2018363,
+    "font": 830812,
+    "other": 0
+  },
+  "edition": {
+    "html": 12249,
+    "js": 3903,
+    "css": 113221,
+    "image": 0,
+    "font": 723616,
+    "other": 0
+  }
+}

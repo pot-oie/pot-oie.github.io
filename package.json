@@ -5,14 +5,22 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "astro dev",
-    "build": "npm run check:content && astro build && pagefind --site dist",
+    "check": "astro check",
+    "typecheck": "astro sync && tsc --noEmit",
+    "verify": "npm run check && tsc --noEmit && npm test && npm run build && npm run check:dist",
+    "check:dist": "python3 -B scripts/check-dist.py",
+    "build": "npm run check:content && astro build --force && pagefind --site dist",
     "check:content": "node --import tsx scripts/check-blog-content.ts",
     "test": "node --import tsx --test tests/*.test.ts && python3 -B -m unittest discover -s tests -p 'test_*.py'",
     "preview": "astro preview",
     "astro": "astro",
     "new": "node scripts/new.mjs",
     "update": "node scripts/update-music.mjs",
-    "album": "node scripts/fetch-album.mjs"
+    "album": "node scripts/fetch-album.mjs",
+    "test:browser": "playwright test flows.spec.ts",
+    "check:a11y": "playwright test accessibility.spec.ts",
+    "perf": "playwright test performance.spec.ts",
+    "quality": "npm run verify && npm run test:browser && npm run check:a11y && npm run perf"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.3.10",
@@ -46,11 +54,15 @@
     "unist-util-visit": "^5.1.0"
   },
   "devDependencies": {
+    "@astrojs/check": "0.9.6",
+    "@axe-core/playwright": "^4.14.1",
     "@iconify-json/material-symbols": "^1.2.60",
     "@iconify-json/mingcute": "^1.2.5",
+    "@playwright/test": "^1.66.1",
     "@types/qrcode": "^1.5.6",
     "dotenv": "^17.2.3",
     "fs-extra": "^11.3.2",
+    "github-slugger": "^2.0.0",
     "https-proxy-agent": "^7.0.6",
     "inquirer": "^13.0.2",
     "node-fetch": "^3.3.2",
@@ -58,5 +70,10 @@
     "slugify": "^1.6.6",
     "tsx": "^4.23.1",
     "yaml": "^2.9.0"
+  },
+  "overrides": {
+    "@astrojs/check": {
+      "@astrojs/language-server": "2.16.2"
+    }
   }
 }

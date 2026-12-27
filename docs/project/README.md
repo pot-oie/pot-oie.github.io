@@ -17,9 +17,12 @@ This directory is the maintained knowledge base for the blog repository. It is o
     privacy, and Dashboard operations.
 11. `modules/*/overview.md`: understand each content module in more detail.
 12. `modules/space/overview.md`: understand the isolated `/space` implementation contract.
-13. `plans/*`: understand approved multi-stage improvements and their execution boundaries.
+13. [Testing](testing.md), [performance](performance.md) and [accessibility](accessibility.md) describe release checks, measured baselines and manual review.
+14. `plans/*`: understand approved multi-stage improvements and their execution boundaries.
 
 Completed implementation plans:
+
+- `plans/quality-baselines.md` records the original scope. The three maintained quality documents above now own the checks and policies.
 
 - `plans/content-architecture-refactor.md`: staged multi-agent migration for
   first-class Blog series and albums, tightened domain boundaries, and annual
@@ -32,8 +35,6 @@ Current parked plans:
 - `plans/blog-authoring-workflow.md`: a blog draft creation flow followed, only
   if justified, by broader authoring automation.
 - `plans/search-module-documentation.md`: a maintained Search module overview.
-- `plans/quality-baselines.md`: separate testing, performance-budget, and
-  accessibility documentation workstreams.
 - `plans/architecture-decision-records.md`: a lightweight ADR structure and
   adoption policy.
 - `plans/immersive-404.md`: a bounded interactive treatment for the existing
