@@ -174,8 +174,22 @@ and Noto Serif SC are its only faces; enhanced motion changes only transform
 and opacity. Later editions own their styles independently. Detailed visual and
 interaction invariants live in `modules/space/overview.md`.
 
+## Focus and contrast
+
+Use ink-500 or darker for small text on light paper and zinc-400 or lighter
+on the dark shell. Card dates, movie metadata and ratings need enough
+contrast without hover. Preserve the global focus-visible outline or supply
+a clearly visible equivalent. The normal shell shortens CSS motion for
+reduced-motion visitors. See [accessibility.md](accessibility.md).
+
 ## Maintenance Rules
 
 - Keep new UI aligned with the ink grayscale and vermilion accent system.
 - Prefer existing CSS variables and Tailwind tokens before adding new colors.
 - Update this document when the visual language, global tokens, typography, or article rendering changes.
+
+## Interactive contrast
+
+Check small text in its active state, including search status messages,
+Clear and series pagination. Keep the annual Space return links on an
+opaque paper-colored surface so contrast remains stable over changing art.

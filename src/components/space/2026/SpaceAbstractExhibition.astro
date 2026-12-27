@@ -34,15 +34,13 @@ const [learning] = edition.chapters;
     </section>
 
     <div class="stage-chrome" data-stage-chrome>
-      <div class="stage-chrome__top"><span>SPACE / {edition.period}</span></div>
+      <nav class="exhibition-directory" aria-label="Space exhibition directory">
+        <ol>{edition.chapters.map((chapter, index) => <li><button type="button" data-space-action="chapter" data-target-chapter={index} data-chapter-id={chapter.id} data-chapter-name={chapter.name} data-chapter-summary={chapter.summary} data-chapter-action={chapter.action} data-transition-color={chapter.transition.color} data-transition-direction={chapter.transition.direction} data-transition-rotation={chapter.transition.rotation} aria-description={chapter.summary}><span>{chapter.number}</span><strong>{chapter.name}</strong></button></li>)}</ol>
+      </nav>
+      <span class="edition-period">SPACE / {edition.period}</span>
       <div class="scroll-feedback" aria-hidden="true"><i class="scroll-feedback__fill"></i></div>
-      <div class="stage-chrome__bottom">
-        <div class="chapter-readout"><span data-chapter-position>01 / 05</span><strong data-chapter-name>{learning.name}</strong></div>
-        <nav class="exhibition-directory" aria-label="Space exhibition directory">
-          <ol>{edition.chapters.map((chapter, index) => <li><button type="button" data-space-action="chapter" data-target-chapter={index} data-chapter-id={chapter.id} data-chapter-name={chapter.name} data-chapter-summary={chapter.summary} data-chapter-action={chapter.action} data-transition-color={chapter.transition.color} data-transition-direction={chapter.transition.direction} data-transition-rotation={chapter.transition.rotation} aria-label={`${chapter.number} ${chapter.name} — ${chapter.summary}`}><span>{chapter.number}</span><strong>{chapter.name}</strong></button></li>)}</ol>
-        </nav>
-        <button type="button" class="detail-action" data-space-action="open"><small data-detail-kicker>CONCRETE SPACE 01</small><strong data-detail-label>{learning.action}</strong><span aria-hidden="true">↗</span></button>
-      </div>
+      <div class="chapter-readout"><span data-chapter-position>01 / 05</span><strong data-chapter-readout>{learning.name}</strong></div>
+      <button type="button" class="detail-action" data-space-action="open"><small data-detail-kicker>CONCRETE SPACE 01</small><strong data-detail-label>{learning.action}</strong><span aria-hidden="true">↗</span></button>
     </div>
   </div>
 

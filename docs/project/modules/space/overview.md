@@ -58,7 +58,8 @@ changes on refresh.
 - Native document scrolling moves through five `100svh` rail steps. A sticky
   stage shows the active abstract chapter; Lenis and wheel/touch interception
   are not used.
-- The directory and Arrow keys navigate without wrapping. Chapter hashes use
+- The directory and Arrow keys navigate without wrapping. Keyboard focus in
+  the directory follows the selected chapter after a transition. Chapter hashes use
   `#learning` through `#direction`; detail hashes append `-detail`.
 - A detail owns native scrolling in a fixed surface. Opening pushes history;
   Escape, Back, or the shared Close returns to the same chapter and restores
@@ -97,7 +98,20 @@ The 2026 edition uses `src/layouts/space/Space2026Layout.astro` and
 Abstract scenes share geometric typography; concrete spaces intentionally use
 distinct visual systems. Persistent abstract chrome stays limited to the Space
 index link, chapter position, the `01—05` directory, one detail entry action,
-and a hairline progress indicator. Each detail has one Close; only Articles,
+and a hairline progress indicator. Give the return links an opaque paper
+background for stable contrast. Keep the chapter readout and directory
+transparent. Preserve the artwork by positioning small
+text in open areas and matching its ink to the local background.
+
+At 960px and above, center the directory between the return links and the
+edition period. The lower-left readout uses white over Learning blue and
+dark ink over Direction lime. On narrower screens the readout and numbered
+directory share a second row at the top. Narrow landscape screens use the
+wide artwork with clearance for both rows. Check all five scenes in both
+orientations, including the selected underline and keyboard focus outline.
+
+Chapter buttons retain their visible name and expose their summary as a
+description. Each detail has one Close; only Articles,
 Film, and Music link onward to archives.
 
 `/space/2026` emits `index, follow` because it is public and intentionally

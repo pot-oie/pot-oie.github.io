@@ -44,7 +44,7 @@ export function initializeSpaceEdition(): void {
   const plane = root.querySelector<HTMLElement>("[data-transition-plane]");
   const chrome = root.querySelector<HTMLElement>("[data-stage-chrome]");
   const positionLabel = root.querySelector<HTMLElement>("[data-chapter-position]");
-  const nameLabel = root.querySelector<HTMLElement>("[data-chapter-name]");
+  const nameLabel = root.querySelector<HTMLElement>("[data-chapter-readout]");
   const detailKicker = root.querySelector<HTMLElement>("[data-detail-kicker]");
   const detailLabel = root.querySelector<HTMLElement>("[data-detail-label]");
   const openButton = root.querySelector<HTMLButtonElement>('[data-space-action="open"]');
@@ -165,6 +165,8 @@ export function initializeSpaceEdition(): void {
     if (!oldView) return;
     let destination = initialDestination;
     if (destination.mode === "detail" && oldMode === "abstract") suspendRail();
+    // Disabling the directory during a transition clears keyboard focus.
+    const directoryFocused = chapterControls.some((button) => button.matches(":focus-visible"));
     state.phase = "covering";
     setBusy(true);
     try {
@@ -212,6 +214,8 @@ export function initializeSpaceEdition(): void {
       setBusy(false);
       if (options.restoreFocus && state.mode === "abstract") {
         openDetailButton.focus({ preventScroll: true });
+      } else if (directoryFocused && state.mode === "abstract" && document.activeElement === document.body) {
+        chapterControls[state.chapter]?.focus({ preventScroll: true });
       }
       if (pendingEscape && state.mode === "detail") {
         pendingEscape = false;
