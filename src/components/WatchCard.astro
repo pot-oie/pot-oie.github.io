@@ -1,4 +1,5 @@
 ---
+import { dateKey } from "../utils/siteDate.mjs";
 import { Image } from "astro:assets";
 import { Icon } from "astro-icon/components";
 import type { WatchCardModel } from "../domain/watch";
@@ -22,73 +23,66 @@ const { href, score, pending, latestSeason } = watch;
 const typeLabel = mediaType === "movie" ? "Film" : "Series";
 const hasDetails = href !== null;
 const PosterElement = hasDetails ? "a" : "button";
-const releaseYear = releaseDate?.getFullYear();
-const releaseDateValue = releaseDate
-  ? [
-      releaseDate.getFullYear(),
-      String(releaseDate.getMonth() + 1).padStart(2, "0"),
-      String(releaseDate.getDate()).padStart(2, "0"),
-    ].join("-")
-  : null;
-const finishedDateLabel = finishedDate
-  ? [
-      finishedDate.getFullYear(),
-      String(finishedDate.getMonth() + 1).padStart(2, "0"),
-      String(finishedDate.getDate()).padStart(2, "0"),
-    ].join(".")
-  : null;
-const finishedDateValue = finishedDateLabel?.replaceAll(".", "-") ?? null;
+const releaseYear = releaseDate?.getUTCFullYear();
+const releaseDateValue = releaseDate ? dateKey(releaseDate) : null;
+const finishedDateValue = finishedDate ? dateKey(finishedDate) : null;
+const finishedDateLabel = finishedDateValue?.replaceAll("-", ".") ?? null;
 ---
 
 <article
+  id={`watch-${watch.slug}`}
   class="group watch-card flex flex-col gap-3"
   data-media-type={mediaType}
   data-watch-review-card={!hasDetails ? "" : undefined}
 >
-  <PosterElement
-    href={href ?? undefined}
-    type={!hasDetails ? "button" : undefined}
-    class="block w-full overflow-hidden rounded-sm shadow-ink relative aspect-2/3 active:scale-[0.98] transition-transform duration-200 text-left"
-    aria-label={
-      hasDetails
-        ? `查看《${title}》的季度记录`
-        : `查看《${title}》的短评`
-    }
-  >
-    <Image
-      src={coverImage}
-      alt={title}
-      width={600}
-      loading={eager ? "eager" : "lazy"}
-      class="w-full h-full object-cover transition-transform duration-700 md:group-hover:scale-105"
-    />
-
-    <div
-      class="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3"
+  <div class="relative overflow-hidden rounded-sm shadow-ink">
+    <PosterElement
+      href={href ?? undefined}
+      aria-expanded={!hasDetails ? "false" : undefined}
+      aria-describedby={`review-${watch.slug}`}
+      type={!hasDetails ? "button" : undefined}
+      class="block w-full relative aspect-2/3 active:scale-[0.98] transition-transform duration-200 text-left"
+      aria-label={
+        hasDetails
+          ? `查看《${title}》的季度记录 Series${latestSeason === null ? "" : " S" + String(latestSeason).padStart(2, "0")}`
+          : `查看《${title}》的短评${mediaType === "series" ? " Series" : ""}`
+      }
     >
-      {
-        mediaType === "series" && (
-          <span class="bg-ink-100/90 dark:bg-zinc-900/85 backdrop-blur-sm px-2 py-1 text-[10px] font-sans font-bold tracking-[0.18em] uppercase text-ink-700 dark:text-zinc-200 rounded-sm shadow-sm">
-            {typeLabel}
-          </span>
-        )
-      }
+      <Image
+        src={coverImage}
+        alt={title}
+        width={600}
+        loading={eager ? "eager" : "lazy"}
+        class="w-full h-full object-cover transition-transform duration-700 md:group-hover:scale-105"
+      />
 
-      {
-        mediaType === "series" && latestSeason !== null && (
-          <span class="bg-ink-900/75 backdrop-blur-sm px-2 py-1 text-[10px] font-sans font-bold tracking-widest text-ink-100 rounded-sm shadow-sm">
-            S{String(latestSeason).padStart(2, "0")}
-          </span>
-        )
-      }
-    </div>
+      <div
+        class="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3"
+      >
+        {
+          mediaType === "series" && (
+            <span class="bg-ink-100/90 dark:bg-zinc-900/85 backdrop-blur-sm px-2 py-1 text-[10px] font-sans font-bold tracking-[0.18em] uppercase text-ink-700 dark:text-zinc-200 rounded-sm shadow-sm">
+              {typeLabel}
+            </span>
+          )
+        }
 
+        {
+          mediaType === "series" && latestSeason !== null && (
+            <span class="bg-ink-900/75 backdrop-blur-sm px-2 py-1 text-[10px] font-sans font-bold tracking-widest text-ink-100 rounded-sm shadow-sm">
+              S{String(latestSeason).padStart(2, "0")}
+            </span>
+          )
+        }
+      </div>
+
+    </PosterElement>
     <div
-      class="absolute inset-0 flex flex-col justify-end p-4 bg-linear-to-t from-ink-900/95 via-ink-900/55 to-transparent opacity-0 md:group-hover:opacity-100 group-[.is-active]:opacity-100 transition-opacity duration-300"
+      class="pointer-events-none absolute inset-0 flex flex-col justify-end p-4 bg-linear-to-t from-ink-900/95 via-ink-900/55 to-transparent opacity-0 md:group-hover:opacity-100 group-[.is-active]:opacity-100 transition-opacity duration-300"
     >
       {
         !hasDetails && (releaseYear || finishedDateLabel) && (
-          <div class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-sans font-semibold tracking-[0.14em] uppercase text-ink-100/70 drop-shadow-md">
+          <div class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-sans font-semibold tracking-[0.14em] uppercase text-ink-100 drop-shadow-md">
             {releaseYear && (
               <time datetime={releaseDateValue!}>
                 {releaseYear}
@@ -108,7 +102,7 @@ const finishedDateValue = finishedDateLabel?.replaceAll(".", "-") ?? null;
           </div>
         )
       }
-      <p class="text-ink-100 text-sm leading-relaxed line-clamp-7 drop-shadow-md">
+      <p id={`review-${watch.slug}`} class="text-ink-100 text-sm leading-relaxed line-clamp-7 drop-shadow-md">
         {shortReview}
       </p>
       {
@@ -120,7 +114,7 @@ const finishedDateValue = finishedDateLabel?.replaceAll(".", "-") ?? null;
         )
       }
     </div>
-  </PosterElement>
+  </div>
 
   <div class="flex min-w-0 items-start justify-between gap-3">
     <div class="min-w-0">
@@ -137,7 +131,7 @@ const finishedDateValue = finishedDateLabel?.replaceAll(".", "-") ?? null;
       </h2>
       {
         originalTitle && originalTitle !== title && (
-          <p class="mt-1 truncate text-[11px] font-sans tracking-wide text-ink-300 dark:text-zinc-500">
+          <p class="mt-1 truncate text-[11px] font-sans tracking-wide text-ink-500 dark:text-zinc-400">
             {originalTitle}
           </p>
         )
@@ -148,8 +142,8 @@ const finishedDateValue = finishedDateLabel?.replaceAll(".", "-") ?? null;
       class:list={[
         "mt-0.5 shrink-0 text-xs font-sans font-semibold tracking-wide",
         pending
-          ? "text-ink-400 dark:text-zinc-500"
-          : "text-yellow-600 dark:text-yellow-500",
+          ? "text-ink-500 dark:text-zinc-400"
+          : "text-yellow-800 dark:text-yellow-500",
       ]}
     >
       {
@@ -174,12 +168,22 @@ const finishedDateValue = finishedDateLabel?.replaceAll(".", "-") ?? null;
     cards.forEach((card) => {
       card.dataset.initialized = "true";
       const trigger = card.querySelector<HTMLButtonElement>("button");
+      const close = (item: Element) => {
+        item.classList.remove("is-active");
+        item.querySelector("button")?.setAttribute("aria-expanded", "false");
+      };
+      trigger?.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") close(card);
+      });
       trigger?.addEventListener("click", () => {
         const wasActive = card.classList.contains("is-active");
         document
           .querySelectorAll("[data-watch-review-card].is-active")
-          .forEach((item) => item.classList.remove("is-active"));
-        if (!wasActive) card.classList.add("is-active");
+          .forEach(close);
+        if (!wasActive) {
+          card.classList.add("is-active");
+          trigger.setAttribute("aria-expanded", "true");
+        }
       });
     });
   }

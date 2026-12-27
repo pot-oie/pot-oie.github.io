@@ -69,9 +69,29 @@ intentional component-level read: MDX authors supply a stable `trackId`, and
 the component resolves that isolated record without requiring every article
 layout to preload the full Music collection.
 
+## Imports and feed links
+
+Music creation checks the entire batch for collisions before writing. See
+`../../scripts.md` for dry runs, overwrite behavior and draft defaults.
+Each track keeps a stable RSS GUID derived from its full collection ID.
+Standalone track links reveal their archive row, expanding the compact
+list or resetting conflicting filters when necessary. Album tracks link to
+a published review when one exists and otherwise fall back to `/music/`.
+
+The root month and historical routes are static build snapshots. Rebuild
+to add another month. The day marker uses Shanghai time at page entry,
+on tab visibility changes and at midnight. A different month never marks a
+day as today. Enter or Space on a populated date focuses the first desktop
+link or opens the compact dialog. Escape restores the mobile date trigger.
+
 ## Playback
 
 Global playback is coordinated through the audio element in `BaseLayout.astro`. Track controls communicate through custom browser events such as `pot:play-request`, `pot:audio-state`, and `pot:audio-progress`.
+
+Cover buttons work with the keyboard. Desktop progress and volume use
+labelled native range inputs. The persistent controller rebroadcasts state
+on page load so returning controls recover pressed state, target volume
+and playback position. A desktop resize closes any open mobile date dialog.
 
 ## Maintenance Notes
 

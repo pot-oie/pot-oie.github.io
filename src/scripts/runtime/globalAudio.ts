@@ -12,7 +12,7 @@ export function initGlobalAudio() {
 
   let currentId: string | null = null;
   let fadeTimer: any = null;
-  const targetVolume = 0.4; // 默认最高音量
+  let targetVolume = 0.4; // 默认最高音量
 
   // 工具：平滑淡入
   const fadeIn = () => {
@@ -48,15 +48,22 @@ export function initGlobalAudio() {
   const broadcast = (state: "playing" | "paused" | "ended") => {
     window.dispatchEvent(
       new CustomEvent("pot:audio-state", {
-        detail: { id: currentId, state },
+        detail: { id: currentId, state, volume: targetVolume },
       }),
     );
   };
 
+  // Restore the user's target volume, not the transient fade volume.
+  function syncControls() {
+    if (!currentId) return;
+    broadcast(audio.paused ? "paused" : "playing");
+    broadcastProgress();
+  }
+  document.addEventListener("astro:page-load", syncControls);
   audio.addEventListener("play", () => broadcast("playing"));
   audio.addEventListener("pause", () => broadcast("paused"));
   audio.addEventListener("ended", () => broadcast("ended"));
-  audio.addEventListener("timeupdate", () => {
+  function broadcastProgress() {
     window.dispatchEvent(
       new CustomEvent("pot:audio-progress", {
         detail: {
@@ -66,7 +73,8 @@ export function initGlobalAudio() {
         },
       }),
     );
-  });
+  }
+  audio.addEventListener("timeupdate", broadcastProgress);
 
   // 接收任意组件的播放请求
   window.addEventListener("pot:play-request", (e: any) => {
@@ -122,6 +130,7 @@ export function initGlobalAudio() {
   window.addEventListener("pot:volume-request", (e: any) => {
     if (e.detail.id === currentId) {
       const vol = Math.max(0, Math.min(1, e.detail.volume));
+      targetVolume = vol;
       audio.volume = vol;
       // 覆盖默认最大音量，允许用户接管
       if (fadeTimer) clearInterval(fadeTimer);

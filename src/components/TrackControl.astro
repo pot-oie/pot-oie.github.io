@@ -28,7 +28,8 @@ const track = await getEntry("music", trackId);
       {track.data.audioPreview ? (
         <button
           class="play-btn text-ink-300 hover:text-vermilion transition-all duration-300 focus:outline-none cursor-pointer group active:scale-90"
-          aria-label={`播放 ${track.data.title}`}
+          aria-label={`播放或暂停 ${track.data.title}`}
+          aria-pressed="false"
           title="点击试听"
         >
           {/* 未播放状态：空心播放键 */}
@@ -65,6 +66,7 @@ const track = await getEntry("music", trackId);
   interface AudioStateDetail {
     id: string | null;
     state: "playing" | "paused" | "ended";
+    volume: number;
   }
 
   interface PlayRequestDetail {
@@ -96,7 +98,9 @@ const track = await getEntry("music", trackId);
       const pauseIcon = btn.querySelector<HTMLElement>(".icon-pause");
       if (!playIcon || !hoverIcon || !pauseIcon) return;
 
-      if (ctrlId === detail.id && detail.state === "playing") {
+      const playing = ctrlId === detail.id && detail.state === "playing";
+      btn.setAttribute("aria-pressed", String(playing));
+      if (playing) {
         playIcon.classList.add("hidden");
         hoverIcon.classList.remove("group-hover:block");
         pauseIcon.classList.remove("hidden");

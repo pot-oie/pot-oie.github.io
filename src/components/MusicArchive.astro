@@ -25,8 +25,8 @@ const groupMap = new Map<string, MusicMonthGroup>();
 
 tracks.forEach((track) => {
   const date = track.data.recordedAt;
-  const year = date.getFullYear();
-  const month = date.getMonth() + 1;
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() + 1;
   const key = year + "-" + String(month).padStart(2, "0");
   const group = groupMap.get(key) ?? {
     key,
@@ -305,6 +305,38 @@ let archiveTrackOffset = 0;
           updateToggle(hasFilters);
         };
 
+        const clearFilters = () => {
+          if (search) search.value = "";
+          if (time) time.value = "";
+        };
+
+        // Reveal the destination before the browser or global hash scroller
+        // measures it. Leave the compact view and matching filters intact.
+        const revealTrack = (hash: string) => {
+          if (!hash.startsWith("#music-track-")) return;
+          const item = items.find((row) => row.id === hash.slice(1));
+          if (!item?.hidden) return;
+          if (item.dataset.filterMatch === "false") clearFilters();
+          if (item.hasAttribute("data-music-overflow")) expanded = true;
+          applyFilters();
+          return item;
+        };
+
+        const onHashChange = () => {
+          revealTrack(location.hash)?.scrollIntoView({ block: "center" });
+        };
+        window.addEventListener("hashchange", onHashChange);
+        document.addEventListener("astro:before-swap", () => {
+          window.removeEventListener("hashchange", onHashChange);
+        }, { once: true });
+
+        // Clicking the current fragment again does not fire hashchange.
+        document.querySelector("#music-calendar-wrapper")?.addEventListener("click", (event) => {
+          if (!(event.target instanceof Element)) return;
+          const link = event.target.closest<HTMLAnchorElement>('a[href^="/music/#music-track-"]');
+          if (link) revealTrack(link.hash);
+        });
+
         search?.addEventListener("input", applyFilters);
         time?.addEventListener("change", applyFilters);
         toggle?.addEventListener("click", () => {
@@ -317,13 +349,13 @@ let archiveTrackOffset = 0;
           }
         });
         reset?.addEventListener("click", () => {
-          if (search) search.value = "";
-          if (time) time.value = "";
+          clearFilters();
           applyFilters();
           search?.focus();
         });
 
         applyFilters();
+        revealTrack(location.hash);
       });
   }
 

@@ -19,7 +19,6 @@ interface Props {
   firstDayOfWeek: number;
   daysInMonth: number;
   musicMap: Map<number, ResolvedMusicTrack[]>;
-  todayDate: number;
   trailingCellsCount: number;
   prevMonthUrl: string | null;
   nextMonthUrl: string | null;
@@ -35,7 +34,6 @@ const {
   firstDayOfWeek,
   daysInMonth,
   musicMap,
-  todayDate,
   trailingCellsCount,
   prevMonthUrl,
   nextMonthUrl,
@@ -162,165 +160,148 @@ const activeMonthNumber = String(month).padStart(2, "0");
     role="grid"
     aria-label={title}
   >
-    {
-      dayNames.map((day) => (
-        <div
-          role="columnheader"
-          class="h-8 md:h-11 flex items-center justify-center border-r border-b border-ink-300/35 dark:border-zinc-700/70 text-[8px] md:text-[10px] tracking-[0.12em] md:tracking-[0.18em] text-ink-500 dark:text-zinc-500 select-none"
-        >
-          {day}
-        </div>
-      ))
-    }
-
-    {
-      Array(firstDayOfWeek)
-        .fill(null)
-        .map(() => (
+    <div role="row" class="contents">
+      {
+        dayNames.map((day) => (
           <div
-            role="gridcell"
-            aria-hidden="true"
-            class="calendar-blank min-h-12 md:min-h-24 border-r border-b border-ink-300/35 dark:border-zinc-700/70"
-          />
+            role="columnheader"
+            class="h-8 md:h-11 flex items-center justify-center border-r border-b border-ink-300/35 dark:border-zinc-700/70 text-[8px] md:text-[10px] tracking-[0.12em] md:tracking-[0.18em] text-ink-500 dark:text-zinc-500 select-none"
+          >
+            {day}
+          </div>
         ))
-    }
-
+      }
+    </div>
     {
-      Array(daysInMonth)
-        .fill(null)
-        .map(async (_, index) => {
-          const day = index + 1;
-          const tracks = musicMap.get(day) ?? [];
-          const primaryTrack = tracks[0];
-          const optimizedImage = primaryTrack
-            ? await getImage({
-                src: primaryTrack.data.coverImage,
-                width: 120,
-                height: 120,
-                format: "webp",
-              })
-            : null;
-          const isToday = day === todayDate;
-          const cellIndex = firstDayOfWeek + index;
-          const row = Math.floor(cellIndex / 7);
-          const column = cellIndex % 7;
-          const popupVerticalPosition =
-            row < 2 ? "top-full mt-2" : "bottom-full mb-2";
-          const popupPosition =
-            column === 0
-              ? "left-1"
-              : column === 6
-                ? "right-1"
-                : "left-1/2 -translate-x-1/2";
-          const dayLabel =
-            tracks.length > 0
-              ? month +
-                "月" +
-                day +
-                "日，" +
-                tracks.length +
-                " 首：" +
-                tracks.map((track) => track.data.title).join("、")
-              : month + "月" + day + "日";
+      Array.from({ length: (firstDayOfWeek + daysInMonth + trailingCellsCount) / 7 }, (_, row) => (
+        <div role="row" class="contents">
+          {Array.from({ length: 7 }, async (_, column) => {
+            const day = row * 7 + column - firstDayOfWeek + 1;
+            if (day < 1 || day > daysInMonth) {
+              return (
+                <div
+                  role="gridcell"
+                  aria-hidden="true"
+                  class="calendar-blank min-h-12 md:min-h-24 border-r border-b border-ink-300/35 dark:border-zinc-700/70"
+                />
+              );
+            }
+            const tracks = musicMap.get(day) ?? [];
+            const primaryTrack = tracks[0];
+            const optimizedImage = primaryTrack
+              ? await getImage({
+                  src: primaryTrack.data.coverImage,
+                  width: 120,
+                  height: 120,
+                  format: "webp",
+                })
+              : null;
+            const popupVerticalPosition =
+              row < 2 ? "top-full mt-2" : "bottom-full mb-2";
+            const popupPosition =
+              column === 0
+                ? "left-1"
+                : column === 6
+                  ? "right-1"
+                  : "left-1/2 -translate-x-1/2";
+            const dayLabel =
+              tracks.length > 0
+                ? month +
+                  "月" +
+                  day +
+                  "日，" +
+                  tracks.length +
+                  " 首：" +
+                  tracks.map((track) => track.data.title).join("、")
+                : month + "月" + day + "日";
 
-          return (
-            <div
-              role="gridcell"
-              tabindex={tracks.length > 0 ? "0" : undefined}
-              aria-label={dayLabel}
-              aria-haspopup={tracks.length > 0 ? "dialog" : undefined}
-              data-music-day-cell={tracks.length > 0 ? "true" : undefined}
-              class:list={[
-                "calendar-cell group relative min-h-12 md:min-h-24 border-r border-b border-ink-300/35 dark:border-zinc-700/70 p-1 md:p-2 outline-none transition-colors",
-                tracks.length > 0 &&
-                  "cursor-pointer hover:bg-ink-100/50 dark:hover:bg-zinc-800/40 focus:bg-ink-100/50 dark:focus:bg-zinc-800/40",
-              ]}
-            >
-              <span
+            return (
+              <div
+                role="gridcell"
+                tabindex={tracks.length > 0 ? "0" : undefined}
+                data-date={year + "-" + activeMonthNumber + "-" + String(day).padStart(2, "0")}
+                aria-label={dayLabel}
+                aria-haspopup={tracks.length > 0 ? "dialog" : undefined}
+                data-music-day-cell={tracks.length > 0 ? "true" : undefined}
                 class:list={[
-                  "relative z-10 grid place-items-center w-4 h-4 md:w-5 md:h-5 text-[9px] md:text-xs font-serif",
-                  isToday
-                    ? "rounded-full bg-vermilion text-white"
-                    : "text-ink-500 dark:text-zinc-400",
+                  "calendar-cell group relative min-h-12 md:min-h-24 border-r border-b border-ink-300/35 dark:border-zinc-700/70 p-1 md:p-2 outline-none transition-colors",
+                  tracks.length > 0 &&
+                    "cursor-pointer hover:bg-ink-100/50 dark:hover:bg-zinc-800/40 focus:bg-ink-100/50 dark:focus:bg-zinc-800/40",
                 ]}
               >
-                {day}
-              </span>
+                <span
+                  class:list={[
+                    "relative z-10 grid place-items-center w-4 h-4 md:w-5 md:h-5 text-[9px] md:text-xs font-serif",
+                    "text-ink-500 dark:text-zinc-400",
+                  ]}
+                >
+                  {day}
+                </span>
 
-              {primaryTrack && optimizedImage && (
-                <>
-                  <div
-                    class="absolute w-6 right-1 bottom-1 md:w-12 md:right-2 md:bottom-2 aspect-square rounded-full bg-ink-900 dark:bg-zinc-950 shadow-sm transition-transform duration-300 group-hover:rotate-6 group-focus:rotate-6"
-                  >
-                    <img
-                      src={optimizedImage.src}
-                      alt=""
-                      width="120"
-                      height="120"
-                      loading="lazy"
-                      class="absolute inset-[18%] w-[64%] h-[64%] rounded-full object-cover"
-                    />
-                    <span
-                      class="absolute inset-[44%] rounded-full bg-white dark:bg-zinc-300"
-                    />
-                  </div>
-
-                  {tracks.length > 1 && (
-                    <span class="absolute right-1 top-1 md:right-2 md:top-2 min-w-5 h-5 px-1 grid place-items-center rounded-full bg-vermilion text-white text-[9px] font-sans">
-                      +{tracks.length - 1}
-                    </span>
-                  )}
-
-                  <div
-                    data-lenis-prevent
-                    class:list={[
-                      "music-day-popup absolute z-50 w-52 md:w-60 p-3 bg-white dark:bg-zinc-900 border border-ink-300 dark:border-zinc-700 shadow-xl opacity-0 invisible pointer-events-none translate-y-1 transition-all duration-200 group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto group-hover:translate-y-0 group-focus:opacity-100 group-focus:visible group-focus:pointer-events-auto group-focus:translate-y-0",
-                      popupVerticalPosition,
-                      popupPosition,
-                    ]}
-                  >
-                    <p class="mb-2 text-[9px] tracking-[0.2em] uppercase text-vermilion">
-                      {year}.{activeMonthNumber}.{String(day).padStart(2, "0")}
-                    </p>
-                    <div class="divide-y divide-ink-300/30 dark:divide-zinc-800">
-                      {tracks.map((track) => (
-                        <a
-                          href={"/music/#" + getMusicTrackAnchor(track.id)}
-                          class="group/track flex items-center gap-2 py-2 first:pt-0 last:pb-0 min-w-0 hover:text-vermilion"
-                        >
-                          <span class="grow min-w-0">
-                            <h3 class="font-serif text-sm font-bold text-ink-900 dark:text-zinc-100 truncate group-hover/track:text-vermilion transition-colors">
-                              {track.data.title}
-                            </h3>
-                            <p class="mt-0.5 text-[10px] tracking-wider uppercase text-ink-500 dark:text-zinc-400 truncate">
-                              {track.data.artist}
-                            </p>
-                          </span>
-                          <Icon
-                            name="mingcute:arrow-right-line"
-                            class="w-3.5 h-3.5 shrink-0 text-ink-300 dark:text-zinc-600 group-hover/track:text-vermilion transition-colors"
-                          />
-                        </a>
-                      ))}
+                {primaryTrack && optimizedImage && (
+                  <>
+                    <div
+                      class="absolute w-6 right-1 bottom-1 md:w-12 md:right-2 md:bottom-2 aspect-square rounded-full bg-ink-900 dark:bg-zinc-950 shadow-sm transition-transform duration-300 group-hover:rotate-6 group-focus-within:rotate-6"
+                    >
+                      <img
+                        src={optimizedImage.src}
+                        alt=""
+                        width="120"
+                        height="120"
+                        loading="lazy"
+                        class="absolute inset-[18%] w-[64%] h-[64%] rounded-full object-cover"
+                      />
+                      <span
+                        class="absolute inset-[44%] rounded-full bg-white dark:bg-zinc-300"
+                      />
                     </div>
-                  </div>
-                </>
-              )}
-            </div>
-          );
-        })
-    }
 
-    {
-      Array(trailingCellsCount)
-        .fill(null)
-        .map(() => (
-          <div
-            role="gridcell"
-            aria-hidden="true"
-            class="calendar-blank min-h-12 md:min-h-24 border-r border-b border-ink-300/35 dark:border-zinc-700/70"
-          />
-        ))
+                    {tracks.length > 1 && (
+                      <span class="absolute right-1 top-1 md:right-2 md:top-2 min-w-5 h-5 px-1 grid place-items-center rounded-full bg-vermilion text-white text-[9px] font-sans">
+                        +{tracks.length - 1}
+                      </span>
+                    )}
+
+                    <div
+                      data-lenis-prevent
+                      class:list={[
+                        "music-day-popup absolute z-50 w-52 md:w-60 p-3 bg-white dark:bg-zinc-900 border border-ink-300 dark:border-zinc-700 shadow-xl opacity-0 invisible pointer-events-none translate-y-1 transition-all duration-200 group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:visible group-focus-within:pointer-events-auto group-focus-within:translate-y-0",
+                        popupVerticalPosition,
+                        popupPosition,
+                      ]}
+                    >
+                      <p class="mb-2 text-[9px] tracking-[0.2em] uppercase text-vermilion">
+                        {year}.{activeMonthNumber}.{String(day).padStart(2, "0")}
+                      </p>
+                      <div class="divide-y divide-ink-300/30 dark:divide-zinc-800">
+                        {tracks.map((track) => (
+                          <a
+                            href={"/music/#" + getMusicTrackAnchor(track.id)}
+                            class="group/track flex items-center gap-2 py-2 first:pt-0 last:pb-0 min-w-0 hover:text-vermilion"
+                          >
+                            <span class="grow min-w-0">
+                              <h3 class="font-serif text-sm font-bold text-ink-900 dark:text-zinc-100 truncate group-hover/track:text-vermilion transition-colors">
+                                {track.data.title}
+                              </h3>
+                              <p class="mt-0.5 text-[10px] tracking-wider uppercase text-ink-500 dark:text-zinc-400 truncate">
+                                {track.data.artist}
+                              </p>
+                            </span>
+                            <Icon
+                              name="mingcute:arrow-right-line"
+                              class="w-3.5 h-3.5 shrink-0 text-ink-300 dark:text-zinc-600 group-hover/track:text-vermilion transition-colors"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))
     }
   </div>
 
@@ -368,7 +349,13 @@ const activeMonthNumber = String(month).padStart(2, "0");
     );
   }
 
-  .calendar-cell:focus {
+  .calendar-cell[aria-current="date"] > span:first-child {
+    background: var(--color-vermilion);
+    color: white;
+    border-radius: 50%;
+  }
+
+  .calendar-cell:focus-within {
     z-index: 40;
   }
 
@@ -429,6 +416,20 @@ const activeMonthNumber = String(month).padStart(2, "0");
 </style>
 
 <script>
+  import { siteToday } from "../utils/siteDate.mjs";
+
+  let midnightTimer: number | undefined;
+  function updateToday() {
+    window.clearTimeout(midnightTimer);
+    const grid = document.getElementById("music-calendar-wrapper");
+    if (!grid) return;
+    grid.querySelector('[aria-current="date"]')?.removeAttribute("aria-current");
+    const today = siteToday();
+    grid.querySelector('[data-date="' + today + '"]')?.setAttribute("aria-current", "date");
+    const midnight = Date.parse(today + "T00:00:00+08:00") + 86_400_000;
+    midnightTimer = window.setTimeout(updateToday, Math.max(1, midnight - Date.now()));
+  }
+
   const MUSIC_SCROLL_KEY = "pot:music-calendar-scroll";
 
   function saveCalendarScrollPosition(wrapper: HTMLElement) {
@@ -523,17 +524,34 @@ const activeMonthNumber = String(month).padStart(2, "0");
         );
         if (!dialog || !content || !closeButton) return;
 
+        const mobile = window.matchMedia("(max-width: 767px)");
         let trigger: HTMLElement | null = null;
         const closeDialog = () => {
           dialog.close();
           trigger?.focus();
         };
 
+        // CSS alone cannot release an open dialog's modal focus lock.
+        const onResize = () => {
+          if (!mobile.matches && dialog.open) closeDialog();
+        };
+        mobile.addEventListener("change", onResize);
+        document.addEventListener("astro:before-swap", () => {
+          mobile.removeEventListener("change", onResize);
+          if (dialog.open) dialog.close();
+        }, { once: true });
+
         wrapper
           .querySelectorAll<HTMLElement>("[data-music-day-cell]")
           .forEach((cell) => {
+            cell.addEventListener("keydown", (event) => {
+              if (event.target !== cell || !["Enter", " "].includes(event.key)) return;
+              event.preventDefault();
+              if (mobile.matches) cell.click();
+              else cell.querySelector<HTMLAnchorElement>(".music-day-popup a")?.focus();
+            });
             cell.addEventListener("click", () => {
-              if (!window.matchMedia("(max-width: 767px)").matches) return;
+              if (!mobile.matches) return;
               const source = cell.querySelector<HTMLElement>(
                 ".music-day-popup",
               );
@@ -548,6 +566,11 @@ const activeMonthNumber = String(month).padStart(2, "0");
           });
 
         closeButton.addEventListener("click", closeDialog);
+        content.addEventListener("click", (event) => {
+          if (event.target instanceof Element && event.target.closest("a[href]")) {
+            dialog.close();
+          }
+        });
         dialog.addEventListener("click", (event) => {
           if (event.target === dialog) closeDialog();
         });
@@ -558,10 +581,12 @@ const activeMonthNumber = String(month).padStart(2, "0");
   }
 
   function initMusicCalendar() {
+    updateToday();
     initCalendarMonthSelect();
     initMobileDayDialog();
   }
 
+  document.addEventListener("visibilitychange", updateToday);
   document.addEventListener("astro:page-load", initMusicCalendar);
   document.addEventListener("DOMContentLoaded", initMusicCalendar);
 </script>

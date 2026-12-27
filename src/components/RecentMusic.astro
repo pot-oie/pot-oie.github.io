@@ -1,4 +1,5 @@
 ---
+import { dateKey } from "../utils/siteDate.mjs";
 // src/components/RecentMusic.astro
 import { Image } from "astro:assets";
 import { Icon } from "astro-icon/components";
@@ -43,11 +44,7 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
         data-title={song.data.title}
         data-artist={song.data.artist}
         data-search={(song.data.title + " " + song.data.artist).toLocaleLowerCase()}
-        data-month-key={
-          song.data.recordedAt.getFullYear() +
-          "-" +
-          String(song.data.recordedAt.getMonth() + 1).padStart(2, "0")
-        }
+        data-month-key={dateKey(song.data.recordedAt).slice(0, 7)}
         data-cover={song.data.coverImage.src}
         data-audio-url={song.data.audioPreview}
         data-music-overflow={
@@ -58,8 +55,12 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
         class="group flex items-center gap-3 md:gap-5 py-3.5 md:py-4 border-b border-ink-300/20 dark:border-zinc-800 last:border-0 transition-all duration-500 md:hover:pl-3"
       >
         {/* === 1. 封面区域 === */}
-        <div
-          class="relative shrink-0 z-10 cursor-pointer group/cover"
+        <button
+          type="button"
+          disabled={!song.data.audioPreview}
+          aria-label={song.data.audioPreview ? "播放或暂停 " + song.data.title : "暂无试听 " + song.data.title}
+          aria-pressed={song.data.audioPreview ? "false" : undefined}
+          class="relative shrink-0 z-10 enabled:cursor-pointer group/cover"
           data-cover-btn
         >
           <div class="absolute inset-0 bg-ink-900/5 dark:bg-white/5 rounded-sm rotate-3 md:group-hover:rotate-6 transition-transform duration-500" />
@@ -72,7 +73,7 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
             loading={lazyImages ? "lazy" : "eager"}
             class="music-cover relative z-10 w-12 h-12 md:w-16 md:h-16 rounded-sm object-cover filter grayscale contrast-125 transition-all duration-500 shadow-sm md:group-hover:grayscale-0 md:group-hover:contrast-100 md:group-hover:shadow-md active:scale-95 group-[.is-playing]:grayscale-0 group-[.is-playing]:contrast-100 group-[.is-playing]:shadow-md"
           />
-        </div>
+        </button>
 
         {/* === 2. 中间文字与极简控制台 === */}
         <div class="grow min-w-0 flex flex-col justify-center gap-1 relative z-20 pointer-events-none md:pointer-events-auto">
@@ -86,7 +87,7 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
           <div class="relative h-5 flex items-center">
             {/* 歌手名：在移动端永远不消失，桌面端 Hover/播放时消失 */}
             <p
-              class="absolute inset-0 text-xs md:text-sm font-sans text-ink-500 dark:text-zinc-400 truncate tracking-wider uppercase opacity-80 transition-all duration-300 md:group-hover:opacity-0 md:group-hover:translate-y-1 md:group-hover:pointer-events-none md:group-[.is-playing]:opacity-0 md:group-[.is-playing]:translate-y-1 md:group-[.is-playing]:pointer-events-none"
+              class="absolute inset-0 text-xs md:text-sm font-sans text-ink-500 dark:text-zinc-400 truncate tracking-wider uppercase transition-all duration-300 md:group-focus-within:opacity-0 md:group-hover:opacity-0 md:group-hover:translate-y-1 md:group-hover:pointer-events-none md:group-[.is-playing]:opacity-0 md:group-[.is-playing]:translate-y-1 md:group-[.is-playing]:pointer-events-none"
               title={song.data.artist}
             >
               {song.data.artist}
@@ -94,9 +95,11 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
 
             {/* 控制台：在移动端彻底隐藏 */}
             {song.data.audioPreview && (
-              <div class="hidden md:flex absolute inset-0 z-10 items-center gap-3 opacity-0 -translate-y-1 pointer-events-none transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-[.is-playing]:opacity-100 group-[.is-playing]:translate-y-0 group-[.is-playing]:pointer-events-auto w-full pr-4">
+              <div class="hidden md:flex absolute inset-0 z-10 items-center gap-3 opacity-0 -translate-y-1 pointer-events-none transition-all duration-300 group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-[.is-playing]:opacity-100 group-[.is-playing]:translate-y-0 group-[.is-playing]:pointer-events-auto w-full pr-4">
                 <button
                   data-play-btn
+                  aria-label={"播放或暂停 " + song.data.title}
+                  aria-pressed="false"
                   class="text-ink-500 hover:text-vermilion transition-colors focus:outline-none shrink-0 cursor-pointer relative z-20"
                 >
                   <Icon
@@ -109,48 +112,39 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
                   />
                 </button>
 
-                <div
+                <input
                   data-progress-container
-                  class="flex-7 h-2 flex items-center cursor-pointer group/bar relative"
-                >
-                  <div class="w-full h-0.5 bg-ink-300/30 dark:bg-zinc-700 rounded-full overflow-hidden transition-all group-hover/bar:h-1">
-                    <div
-                      data-progress-fill
-                      class="h-full bg-vermilion w-0 rounded-full transition-all duration-100 ease-linear pointer-events-none"
-                    />
-                  </div>
-                </div>
+                  type="range" min="0" max="100" value="0"
+                  aria-label={"播放进度 " + song.data.title}
+                  class="flex-7 w-0 h-1 cursor-pointer accent-vermilion"
+                />
 
                 <Icon
                   name="material-symbols:sound-sensing"
                   class="w-4 h-4 text-ink-400 shrink-0 stroke-current stroke-[1.5px]"
                 />
 
-                <div
+                <input
                   data-volume-container
-                  class="flex-3 h-2 flex items-center cursor-pointer group/vol relative"
-                >
-                  <div class="w-full h-0.5 bg-ink-300/30 dark:bg-zinc-700 rounded-full overflow-hidden transition-all group-hover/vol:h-1">
-                    <div
-                      data-volume-fill
-                      class="h-full bg-ink-500 dark:bg-zinc-400 w-full rounded-full transition-all duration-100 pointer-events-none"
-                    />
-                  </div>
-                </div>
+                  type="range" min="0" max="100" value="40"
+                  aria-label={"音量 " + song.data.title}
+                  class="flex-3 w-0 h-1 cursor-pointer accent-vermilion"
+                />
               </div>
             )}
           </div>
           {
             (showDate || showDay) && (
               <time
-                datetime={song.data.recordedAt.toISOString()}
+                datetime={dateKey(song.data.recordedAt)}
                 class="text-[10px] font-sans tracking-[0.12em] text-ink-500 dark:text-zinc-500 uppercase"
               >
                 {
                   showDay
-                    ? String(song.data.recordedAt.getDate()).padStart(2, "0") +
+                    ? String(song.data.recordedAt.getUTCDate()).padStart(2, "0") +
                       " 日"
                     : song.data.recordedAt.toLocaleDateString("zh-CN", {
+                        timeZone: "UTC",
                         year: "numeric",
                         month: "2-digit",
                         day: "2-digit",
@@ -162,7 +156,7 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
         </div>
 
         {/* === 3. 最右侧链接与二维码区域 === */}
-        <div class="flex gap-2 md:gap-3 items-center transition-all duration-500 opacity-100 translate-x-0 md:opacity-0 md:translate-x-4 md:group-hover:opacity-100 md:group-hover:translate-x-0 z-30">
+        <div class="flex gap-2 md:gap-3 items-center transition-all duration-500 opacity-100 translate-x-0 md:opacity-0 md:translate-x-4 md:group-focus-within:opacity-100 md:group-focus-within:translate-x-0 md:group-hover:opacity-100 md:group-hover:translate-x-0 z-30">
           {/* 1. Spotify */}
           {song.data.links?.spotify && (
             <a
@@ -255,6 +249,7 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
   type AudioStateDetail = {
     id: string | null;
     state: "playing" | "paused" | "ended";
+    volume: number;
   };
 
   type AudioProgressDetail = {
@@ -282,13 +277,17 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
         document
           .querySelectorAll<HTMLElement>("[data-music-item]")
           .forEach((article) => {
-            if (article.dataset.id === event.detail.id) {
-              if (event.detail.state === "playing")
-                article.classList.add("is-playing");
-              else article.classList.remove("is-playing");
-            } else {
-              article.classList.remove("is-playing");
+            const playing = article.dataset.id === event.detail.id && event.detail.state === "playing";
+            article.classList.toggle("is-playing", playing);
+            const volume = article.querySelector<HTMLInputElement>("[data-volume-container]");
+            if (volume) volume.valueAsNumber = event.detail.volume * 100;
+            if (article.dataset.id !== event.detail.id) {
+              const progress = article.querySelector<HTMLInputElement>("[data-progress-container]");
+              if (progress) progress.value = "0";
             }
+            article.querySelectorAll("[aria-pressed]").forEach((button) =>
+              button.setAttribute("aria-pressed", String(playing)),
+            );
           });
       };
 
@@ -309,11 +308,9 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
         );
         if (!activeArticle) return;
 
-        const fill = activeArticle.querySelector<HTMLElement>(
-          "[data-progress-fill]",
-        );
-        if (fill) {
-          fill.style.width = `${(event.detail.currentTime / event.detail.duration) * 100}%`;
+        const progress = activeArticle.querySelector<HTMLInputElement>("[data-progress-container]");
+        if (progress && event.detail.duration > 0) {
+          progress.valueAsNumber = (event.detail.currentTime / event.detail.duration) * 100;
         }
       };
 
@@ -341,10 +338,10 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
       const playBtn =
         article.querySelector<HTMLButtonElement>("[data-play-btn]");
       const coverBtn = article.querySelector<HTMLElement>("[data-cover-btn]");
-      const progressContainer = article.querySelector<HTMLElement>(
+      const progressContainer = article.querySelector<HTMLInputElement>(
         "[data-progress-container]",
       );
-      const volumeContainer = article.querySelector<HTMLElement>(
+      const volumeContainer = article.querySelector<HTMLInputElement>(
         "[data-volume-container]",
       );
 
@@ -368,29 +365,15 @@ const sortedMusic = sortMusicTracksByRecordedAt(getStandaloneTracks(allMusic))
       playBtn?.addEventListener("click", sendPlayRequest);
       coverBtn?.addEventListener("click", sendPlayRequest);
 
-      // 发射进度拖拽请求
-      progressContainer?.addEventListener("click", (e) => {
-        const rect = progressContainer.getBoundingClientRect();
-        const pos = (e.clientX - rect.left) / rect.width;
-        window.dispatchEvent(
-          new CustomEvent("pot:seek-request", {
-            detail: { id, percentage: pos },
-          }),
-        );
+      progressContainer?.addEventListener("input", () => {
+        window.dispatchEvent(new CustomEvent("pot:seek-request", {
+          detail: { id, percentage: progressContainer.valueAsNumber / 100 },
+        }));
       });
-
-      // 发射音量调节请求
-      volumeContainer?.addEventListener("click", (e) => {
-        const rect = volumeContainer.getBoundingClientRect();
-        const pos = (e.clientX - rect.left) / rect.width;
-        window.dispatchEvent(
-          new CustomEvent("pot:volume-request", {
-            detail: { id, volume: pos },
-          }),
-        );
-        const volumeFill =
-          article.querySelector<HTMLElement>("[data-volume-fill]");
-        if (volumeFill) volumeFill.style.width = `${pos * 100}%`;
+      volumeContainer?.addEventListener("input", () => {
+        window.dispatchEvent(new CustomEvent("pot:volume-request", {
+          detail: { id, volume: volumeContainer.valueAsNumber / 100 },
+        }));
       });
     });
 

@@ -62,7 +62,8 @@ const [yearStr, monthStr] = targetMonthKey.split("-");
 const year = 2000 + parseInt(yearStr);
 const monthIndex = parseInt(monthStr) - 1;
 
-const title = new Date(year, monthIndex, 1).toLocaleString("zh-CN", {
+const title = new Date(Date.UTC(year, monthIndex, 1)).toLocaleString("zh-CN", {
+  timeZone: "UTC",
   year: "numeric",
   month: "long",
 });
@@ -72,8 +73,6 @@ const { firstDayOfWeek, daysInMonth, trailingCellsCount } = getCalendarGrid(
 );
 const musicMap = buildMusicMap(musicForThisMonth);
 
-const today = new Date();
-const todayDate = targetMonthKey === getMonthKey(today) ? today.getDate() : -1;
 const earliestTrack = allMusic.reduce<ResolvedMusicTrack | null>(
   (earliest, track) =>
     !earliest || track.data.recordedAt < earliest.data.recordedAt
@@ -84,9 +83,9 @@ const earliestTrack = allMusic.reduce<ResolvedMusicTrack | null>(
 const sinceMetadata = earliestTrack
   ? [
       "Since " +
-        earliestTrack.data.recordedAt.getFullYear() +
+        earliestTrack.data.recordedAt.getUTCFullYear() +
         "." +
-        String(earliestTrack.data.recordedAt.getMonth() + 1).padStart(2, "0"),
+        String(earliestTrack.data.recordedAt.getUTCMonth() + 1).padStart(2, "0"),
     ]
   : [];
 const pageTitle = showArchive ? "Music / 音乐" : title + " · Music";
@@ -121,7 +120,6 @@ const breadcrumbs = showArchive
       firstDayOfWeek={firstDayOfWeek}
       daysInMonth={daysInMonth}
       musicMap={musicMap}
-      todayDate={todayDate}
       trailingCellsCount={trailingCellsCount}
       monthKey={targetMonthKey}
       monthOptions={monthOptions}
