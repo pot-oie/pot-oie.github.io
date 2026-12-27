@@ -21,7 +21,7 @@ Astro file routing maps files in `src/pages` to site URLs. Dynamic routes are us
   and is deliberately omitted from both the sitemap and Pagefind to avoid
   indexing duplicate projected domain content. It bypasses `BaseLayout.astro`,
   Astro View Transitions, and the global audio controller.
-- `/404`: `src/pages/404.astro`
+- `src/pages/404.astro` emits `/404.html` with `noindex`. Missing routes return this recovery page with HTTP 404. It stays outside Pagefind and the sitemap.
 - `/rss.xml`: `src/pages/rss.xml.js`
 
 ## Nginx-Only Endpoints
@@ -33,8 +33,8 @@ These paths are not Astro routes and are installed manually on the server:
   `/var/lib/passpot/metrics.json`, protected by Dashboard Basic Auth and
   `Cache-Control: no-store`.
 
-The aggregate path deliberately lives outside `/var/www/passpot`, which is
-replaced with `rsync --delete` during deployment.
+The aggregate lives outside the versioned releases. Switching the
+`/var/www/passpot` symlink leaves the private data intact.
 
 ## Blog Routes
 

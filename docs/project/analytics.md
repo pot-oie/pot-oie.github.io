@@ -119,8 +119,8 @@ All copyable server snippets and manual commands are under
 - cron: `/etc/cron.d/passpot-metrics`
 - Basic Auth file: `/etc/nginx/.htpasswd-dashboard`
 
-Never place the aggregate under `/var/www/passpot`; deployment uses
-`rsync --delete`.
+Keep the aggregate outside both `/var/www/passpot` and
+`/var/www/passpot-releases`. Publishing and rolling back switch static files only.
 
 ## Tests
 

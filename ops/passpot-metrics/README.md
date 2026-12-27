@@ -14,9 +14,9 @@ modify the server automatically.
 - `scripts/analytics/aggregate_metrics.py`: the standard-library aggregator
   installed separately from `dist/`.
 
-The aggregate must stay at `/var/lib/passpot/metrics.json`. The GitHub Actions
-deployment uses `rsync --delete` on `/var/www/passpot`, so placing the file
-inside the static deployment directory would delete it.
+The aggregate must stay at `/var/lib/passpot/metrics.json`. Deployments and
+rollbacks switch `/var/www/passpot` between versioned directories. Keep the
+private aggregate outside every static release.
 
 ## Manual installation
 

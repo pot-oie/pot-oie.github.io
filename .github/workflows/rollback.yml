@@ -1,0 +1,33 @@
+name: Roll back site
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Existing release ID (SHA-run-attempt) or legacy
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: passpot-production
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Activate a verified existing release
+        env:
+          RELEASE: ${{ inputs.release }}
+          ALIYUN_HOST: ${{ secrets.ALIYUN_HOST }}
+          ALIYUN_USER: ${{ secrets.ALIYUN_USER }}
+          ALIYUN_KEY: ${{ secrets.ALIYUN_KEY }}
+          ALIYUN_KNOWN_HOSTS: ${{ secrets.ALIYUN_KNOWN_HOSTS }}
+        run: bash ops/deploy.sh switch "$RELEASE"

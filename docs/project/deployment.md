@@ -2,59 +2,113 @@
 
 The site is built as a static Astro site and deployed to the Aliyun server that hosts `passpot.cn` through GitHub Actions.
 
-## Workflow
+## Build Check and deployment
 
-Deployment workflow:
+`.github/workflows/ci.yml` owns verification and release. Pull requests to
+`main` and manual runs verify by default. A push to `main` deploys automatically.
+To release manually, run **Build Check** on `main` and select **Deploy the
+verified build to Aliyun**. Dispatches on other refs only run verification.
 
-- `.github/workflows/deploy.yml`
+The Ubuntu build job selects Node from `.node-version`, installs packages
+and Chromium, exercises a second timezone and runs `npm run quality`. See
+[testing.md](testing.md) for the checks. The job computes a SHA-256 digest
+over sorted relative paths and file contents. A release uploads the verified
+`dist/` as `site-<commit SHA>` for three days. Reports and browser failure
+traces are separate artifacts.
 
-Triggers:
+The dependent job checks out the same helper code, downloads that artifact
+and verifies the digest. It checks the tip of `main` before upload and again
+before requesting activation. Release runs and manual rollbacks share the
+`passpot-production` concurrency group. Each remote helper invocation holds
+a filesystem lock while operating on version state.
 
-- push to `main`
-- manual `workflow_dispatch`
+## First deployment prerequisites
 
-Build environment:
+Configure these GitHub Actions secrets before the next push to `main`.
 
-- Ubuntu latest runner
-- Node.js from `.node-version`
-- `npm ci`
-- `npm run build`
+- `ALIYUN_HOST` and `ALIYUN_USER` identify the SSH destination.
+- `ALIYUN_KEY` contains the deployment private key.
+- `ALIYUN_KNOWN_HOSTS` contains the pinned OpenSSH host key as
+  `passpot-origin ssh-ed25519 <base64-public-key>`. Both workflows set
+  `HostKeyAlias passpot-origin`. Verify rotations through an already trusted
+  connection or server console. Keep strict host key checking enabled.
 
-Deployment target:
+The server needs Python 3.9+, curl, rsync, enough space for multiple full releases,
+and a filesystem supporting atomic rename. The deploy account must be able
+to create the sibling store and replace the `/var/www/passpot` entry in
+`/var/www`. Write access only inside the old site is insufficient. Check
+the site's parent permissions without opening unrelated web roots to writes.
+The Nginx worker must be able to follow and read the new symlink and its
+targets. The metrics aggregate stays at `/var/lib/passpot/metrics.json`.
 
-- Aliyun server through `easingthemes/ssh-deploy`
-- Source directory: `dist/`
-- Remote target: `/var/www/passpot`
+For the first migration, verify that the old root contains only static files,
+including index.html, rss.xml, sitemap-index.xml and pagefind/pagefind.js.
+Back it up independently. The helper rejects symlinks inside a release.
+On Linux an existing ordinary directory is exchanged with a prepared symlink
+using `renameat2(RENAME_EXCHANGE)`. The old directory becomes
+`/var/www/passpot-releases/legacy`. An unsupported exchange fails with the
+original live root still in place. A fresh installation needs no exchange.
 
-The analytics aggregate is deliberately outside this target at
-`/var/lib/passpot/metrics.json`; otherwise `rsync --delete` would remove it.
+Run `python3 ops/releases.py check` on the server to test the current tree
+without switching. The probe connects to Nginx on loopback with the
+`passpot.cn` TLS name and verifies the certificate. Each response must have
+HTTP 200 and match the local file byte for byte. Probes cover home,
+`/blog/leetcode05/`, linked CSS and JavaScript, RSS, sitemap index,
+Pagefind entry files, WASM, metadata and index shards. Keep the article
+fixture in sync with the site. External DNS and CDN behavior require a
+separate check.
 
-## Build Check
+For old tabs, optionally replace the existing `/_astro/` location in the
+site's Nginx server block with [the fallback locations](../../ops/previous-assets.nginx.conf).
+Run `nginx -t` before reloading. They serve missing Astro assets and hashed
+Pagefind data from `passpot-releases/.previous` for one successful release.
+HTML, feeds and mutable manifests always resolve against the live tree.
+Manual recovery clears this pointer to avoid serving the withdrawn version.
 
-The repository also keeps a separate build-check workflow:
+## Publish and recover
 
-- `.github/workflows/ci.yml`
+1. `ops/deploy.sh` streams `ops/releases.py` through SSH and uploads into
+   `/var/www/passpot-releases/.incoming-<sha>-<run>-<attempt>/`. The live
+   tree is never an rsync destination. An interrupted upload stays inactive.
+2. The server verifies the full digest and required files, finalizes the
+   release directory and records a checksum outside the public root. It
+   normalizes new public directories to 0755 and files to 0644. The store
+   requires traversal by Nginx. Under a single lock, publishing checks the
+   old site, switches atomically and probes the new site. On failure the
+   helper verifies the previous digest, restores that version, probes it
+   again and fails the job. With no previous installation there is no
+   automatic recovery target. Inspect the error if recovery also fails.
+   Manual switches skip the prior-site health requirement so broken sites
+   can be recovered. They still verify the requested tree and probe it.
+3. Verify the home page, a technical article and its assets, search, RSS and
+   the sitemap from a fresh browser. Check Dashboard authentication separately.
+4. For recovery use **Roll back site** on `main` with the previous full
+   `<40-character SHA>-<run ID>-<attempt>` or `legacy`. It checks the saved
+   digest and switches to the existing version without rebuilding. Repeat
+   the smoke checks. The next successful main push can publish again.
 
-It runs on push, pull request, and manual dispatch. The workflow runs
-`npm test`, then `npm run build`. The build command includes the deterministic
-blog content integrity check before Astro generation and Pagefind indexing.
-This workflow validates tests, content, and the production build but does not
-deploy.
+For server-side inspection or recovery, run the following from a checkout
+on the host as the deployment account. Set `RELEASE` to a listed ID before
+running the switch.
 
-The deployment workflow also uses `npm run build`, so invalid published blog
-metadata, series conflicts, broken published-blog links, or missing referenced
-assets stop deployment. These checks use only repository files and do not
-require network access.
+```sh
+python3 ops/releases.py list
+python3 ops/releases.py switch "$RELEASE"
+```
 
-## Environment Variables
+Monitor space under `/var/www/passpot-releases`. After confirming the rollback
+target, an operator can run `python3 ops/releases.py prune` to delete older
+completed versions. It keeps the five newest completed versions plus the
+active, previous asset fallback and legacy sites. It leaves unfinished uploads alone. Review any
+abandoned staging directory against the run log before removing it.
+For a rehearsal use a temporary copy of the public tree on the same
+filesystem, served by a separate loopback Nginx instance. Use
+`--root <temporary-parent> --test-port <port>` before the helper command
+and adjust the fallback root in the temporary Nginx config. Verify a normal
+publish, a deliberate 503 on the candidate, automatic recovery and a manual
+switch to legacy. The test port is rejected on the production root.
 
-Required GitHub Actions secrets:
-
-- `ALIYUN_KEY`
-- `ALIYUN_HOST`
-- `ALIYUN_USER`
-
-Local content automation can use the variables documented in `.env.example`.
+Local content automation uses the variables documented in `.env.example`.
 
 ## Site Configuration
 
@@ -73,8 +127,7 @@ absolute `/_astro/...` URLs.
 
 ## Maintenance Notes
 
-- Run `npm test` and `npm run build` locally before changing
-  deployment-sensitive behavior when possible.
+- Use `npm run quality` locally to reproduce the release checks.
 - If deployment target, Node version, build command, workflow behavior, or server process changes, update this document.
 
 ## Anonymous Analytics Operations

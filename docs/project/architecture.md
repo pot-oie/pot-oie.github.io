@@ -70,8 +70,8 @@ into `dist`.
 
 Content starts in `src/content`. Focused collection schemas in
 `src/content-schema` validate fields and normalize some data at build time;
-`src/content.config.ts` only composes the `blog`, `watch`, and `music`
-collections Astro loads.
+`src/content.config.ts` registers the `blog`, `blogSeries`, `watch`, `music`
+and `albums` collections.
 
 Pages call `getCollection(...)` at route or build boundaries. Blog routes pass
 the loaded entries to pure functions in `src/domain/blog.ts`, which own published
@@ -121,8 +121,11 @@ through an exact Basic Auth-protected Nginx alias. See
   document from sitemap generation; the `/space` edition index is included.
 - `src/layouts/space/Space2026Layout.astro` is a self-contained annual document
   and intentionally does not import `BaseHead.astro` or global CSS.
-- `npm run build` validates blog content, runs `astro build`, then runs
-  `pagefind --site dist`.
+- `npm run build` validates content, runs `astro build --force`, then runs
+  `pagefind --site dist`. The release workflow uses `npm run quality` for
+  types, tests, build output, browser journeys, accessibility and measured
+  resource use. Verified artifacts are activated as versioned directories.
+  See [testing](testing.md) and [deployment](deployment.md).
 
 ## Source References
 

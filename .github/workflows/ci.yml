@@ -2,31 +2,92 @@ name: Build Check
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the verified build to Aliyun (main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Serialize production runs from checkout onward. Keep uploads and manual rollbacks mutually exclusive.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.deploy) && 'passpot-production' || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.site.outputs.digest }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
           cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: TZ=America/Los_Angeles node --import tsx --test tests/siteDate.test.ts tests/seo.test.ts tests/watchDomain.test.ts
+      - run: npm run quality
+        env:
+          TZ: UTC
+      - name: Save browser reports and failure traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            output/quality/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Fingerprint verified site
+        id: site
+        run: echo "digest=$(python3 ops/releases.py digest dist)" >> "$GITHUB_OUTPUT"
+      - name: Save verified site
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.deploy)
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-${{ github.sha }}
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run tests
-        run: npm test
-
-      - name: Build site
-        run: npm run build
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.deploy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-${{ github.sha }}
+          path: dist/
+      - name: Check release contents and reject stale runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s dist/index.html
+          test -s dist/rss.xml
+          test -s dist/pagefind/pagefind.js
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_DIGEST: ${{ needs.build.outputs.digest }}
+          ALIYUN_HOST: ${{ secrets.ALIYUN_HOST }}
+          ALIYUN_USER: ${{ secrets.ALIYUN_USER }}
+          ALIYUN_KEY: ${{ secrets.ALIYUN_KEY }}
+          ALIYUN_KNOWN_HOSTS: ${{ secrets.ALIYUN_KNOWN_HOSTS }}
+        run: bash ops/deploy.sh publish "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
