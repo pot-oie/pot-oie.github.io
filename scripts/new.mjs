@@ -1,11 +1,13 @@
-import fs from 'fs-extra';
+import { siteToday } from "../src/utils/siteDate.mjs";
+import { inspectTargets, writeBatch } from './lib/contentWrites.mjs';
 import path from 'path';
 import fetch from 'node-fetch';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import slugify from 'slugify';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
-import { generateMusicSlug, searchItunes } from './lib/musicMetadata.mjs';
+import { searchItunes } from './lib/musicMetadata.mjs';
+import { downloadCover, planSingle, saveMusicPlan } from './lib/musicWrites.mjs';
 import { intro, outro, select, text, confirm, spinner, isCancel, cancel } from '@clack/prompts';
 import color from 'picocolors';
 import sharp from 'sharp';
@@ -22,14 +24,11 @@ const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.join(__dirname, '..');
 
 const PATHS = {
-  watchContent: path.join(PROJECT_ROOT, 'src/content/watch'),
-  watchAssets: path.join(PROJECT_ROOT, 'src/assets/watch'),
-  musicContent: path.join(PROJECT_ROOT, 'src/content/music'),
-  musicAssets: path.join(PROJECT_ROOT, 'src/assets/music'),
+  watchContent: 'src/content/watch',
+  watchAssets: 'src/assets/watch',
 };
 
-// 确保目录存在
-Object.values(PATHS).forEach(p => fs.ensureDirSync(p));
+const dryRun = process.argv.includes('--dry-run');
 
 // ================= 样式与辅助函数 =================
 
@@ -151,13 +150,9 @@ async function main() {
   }
 
   // 结束语
-  outro(color.cyan('Done.'));
+  if (!process.exitCode) outro(color.cyan('Done.'));
 }
 
-function getTodayString() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
 async function fetchJson(url) {
   const response = await fetch(url, { agent });
@@ -169,7 +164,6 @@ async function fetchJson(url) {
 
 async function downloadPoster(
   posterPath,
-  destination,
   spinnerInstance,
   label = 'non-Chinese poster',
 ) {
@@ -184,18 +178,28 @@ async function downloadPoster(
     throw new Error(`Poster download failed (${response.status})`);
   }
   const buffer = Buffer.from(await response.arrayBuffer());
-  await sharp(buffer).webp({ quality: 88 }).toFile(destination);
-  spinnerInstance.stop(color.dim('Poster saved'));
+  const poster = await sharp(buffer).webp({ quality: 88 }).toBuffer();
+  spinnerInstance.stop(color.dim('Poster ready'));
+  return poster;
 }
 
-async function confirmOverwrite(filePath, fileName) {
-  if (!fs.existsSync(filePath)) return true;
-
-  const shouldOverwrite = await confirm({
-    message: `File ${color.yellow(fileName)} exists. Overwrite?`,
+async function prepareWatch(names) {
+  const originals = await inspectTargets(PROJECT_ROOT, names);
+  if (dryRun) {
+    for (const name of names) console.log(originals.has(name) ? 'EXISTS' : 'CREATE', name);
+    return null;
+  }
+  if (!originals.size) return originals;
+  const answer = await confirm({
+    message: `Overwrite ${[...originals.keys()].join(', ')}?`,
+    initialValue: false,
   });
-  checkCancel(shouldOverwrite);
-  return shouldOverwrite;
+  checkCancel(answer);
+  if (!answer) {
+    cancel('Aborted.');
+    process.exit(0);
+  }
+  return originals;
 }
 
 // ================= handleMovie =================
@@ -262,24 +266,22 @@ async function handleMovie() {
     const fileName = `${slugName}.yaml`;
     const filePath = path.join(PATHS.watchContent, fileName);
 
-    if (!(await confirmOverwrite(filePath, fileName))) {
-      cancel('Aborted.');
-      process.exit(0);
-    }
-
-    await downloadPoster(movieEN.poster_path, posterPath, s);
+    const originals = await prepareWatch([filePath, posterPath]);
+    if (!originals) return;
+    const files = [{ name: posterPath, content: await downloadPoster(movieEN.poster_path, s) }];
 
     const yamlContent = `title: ${JSON.stringify(movieZH.title)}
 originalTitle: ${JSON.stringify(movieEN.original_title || movieEN.title)}
 tmdbId: ${movieZH.id}
 mediaType: movie
-${movieEN.release_date ? `releaseDate: ${JSON.stringify(movieEN.release_date)}\n` : ''}finishedDate: ${JSON.stringify(getTodayString())}
+${movieEN.release_date ? `releaseDate: ${JSON.stringify(movieEN.release_date)}\n` : ''}finishedDate: ${JSON.stringify(siteToday())}
 rating: 0
 coverImage: ${JSON.stringify(`../../assets/watch/${posterFilename}`)}
 shortReview: ""
 `;
 
-    await fs.writeFile(filePath, yamlContent);
+    files.push({ name: filePath, content: yamlContent });
+    await writeBatch(PROJECT_ROOT, files, originals);
     
     // 风格化表格
     printResultTable('MOVIE ENTRY CREATED', [
@@ -291,6 +293,7 @@ shortReview: ""
   } catch (error) {
     s.stop(color.red('Error occurred'));
     console.error(error);
+    process.exitCode = 1;
   }
 }
 
@@ -373,39 +376,23 @@ async function handleSeries() {
     const fileName = `${slugName}.yaml`;
     const filePath = path.join(PATHS.watchContent, fileName);
 
-    if (!(await confirmOverwrite(filePath, fileName))) {
-      cancel('Aborted.');
-      process.exit(0);
-    }
-
-    await downloadPoster(seriesEN.poster_path, posterPath, s);
+    const seasonPaths = new Map(regularSeasons.filter(season => season.poster_path).map(season => [
+      season.season_number,
+      path.join(PATHS.watchAssets, `${slugName}-s${String(season.season_number).padStart(2, '0')}.webp`),
+    ]));
+    const originals = await prepareWatch([filePath, posterPath, ...seasonPaths.values()]);
+    if (!originals) return;
+    const files = [{ name: posterPath, content: await downloadPoster(seriesEN.poster_path, s) }];
 
     const seasonPosterFiles = new Map();
     for (const season of regularSeasons) {
       if (!season.poster_path) continue;
 
       const seasonCode = String(season.season_number).padStart(2, '0');
-      const seasonPosterFilename = `${slugName}-s${seasonCode}.webp`;
-      const seasonPosterPath = path.join(
-        PATHS.watchAssets,
-        seasonPosterFilename,
-      );
-
-      try {
-        await downloadPoster(
-          season.poster_path,
-          seasonPosterPath,
-          s,
-          `Season ${seasonCode} poster`,
-        );
-        seasonPosterFiles.set(season.season_number, seasonPosterFilename);
-      } catch (error) {
-        s.stop(
-          color.yellow(
-            `Season ${seasonCode} poster skipped: ${error instanceof Error ? error.message : 'download failed'}`,
-          ),
-        );
-      }
+      const seasonPosterPath = seasonPaths.get(season.season_number);
+      const poster = await downloadPoster(season.poster_path, s, `Season ${seasonCode} poster`);
+      files.push({ name: seasonPosterPath, content: poster });
+      seasonPosterFiles.set(season.season_number, path.basename(seasonPosterPath));
     }
 
     const seasonYaml = regularSeasons
@@ -436,7 +423,8 @@ seasons:
 ${seasonYaml}
 `;
 
-    await fs.writeFile(filePath, yamlContent);
+    files.push({ name: filePath, content: yamlContent });
+    await writeBatch(PROJECT_ROOT, files, originals);
 
     printResultTable('SERIES ENTRY CREATED', [
       { label: 'Title', value: seriesZH.name },
@@ -449,6 +437,7 @@ ${seasonYaml}
   } catch (error) {
     s.stop(color.red('Error occurred'));
     console.error(error);
+    process.exitCode = 1;
   }
 }
 
@@ -491,69 +480,38 @@ async function handleMusic() {
     });
     checkCancel(selectedTrack);
 
-    const baseFilename = generateMusicSlug(
-      selectedTrack.trackName,
-      selectedTrack.trackId,
-      selectedTrack.storefront,
-    );
-    const coverFilename = `${baseFilename}.jpg`;
-    const coverPath = path.join(PATHS.musicAssets, coverFilename);
-    const yamlFileName = `${baseFilename}.yaml`;
-    const yamlPath = path.join(PATHS.musicContent, yamlFileName);
-
-    s.start(color.blue('› Downloading cover art...'));
-    const highResUrl = selectedTrack.artworkUrl100.replace('100x100bb', '1000x1000bb');
-    const imgRes = await fetch(highResUrl, { agent });
-    const buffer = await imgRes.arrayBuffer();
-    await fs.writeFile(coverPath, Buffer.from(buffer));
-    s.stop(color.dim('Cover saved'));
-
-    const searchKey = `${selectedTrack.trackName} ${selectedTrack.artistName}`;
-    const spotifyLink = `https://open.spotify.com/search/${encodeURIComponent(searchKey)}`;
-    const neteaseLink = `https://music.163.com/#/search/m/?s=${encodeURIComponent(searchKey)}`;
-    const qqLink = `https://y.qq.com/n/ryqq/search?w=${encodeURIComponent(searchKey)}`;
-
-    const todayStr = getTodayString();
-
-    // 获取歌曲的 30 秒试听直链
-    const previewUrl = selectedTrack.previewUrl || "";
-
-    const yamlContent = `title: "${selectedTrack.trackName}"
-artist: "${selectedTrack.artistName}"
-coverImage: "../../assets/music/${coverFilename}"
-recordedAt: ${todayStr}
-audioPreview: "${previewUrl}"
-links:
-  spotify: "${spotifyLink}"
-  netease: "${neteaseLink}"
-  qqMusic: "${qqLink}"
-`;
-    
-    if (fs.existsSync(yamlPath)) {
-      const shouldOverwrite = await confirm({
-        message: `File ${color.yellow(yamlFileName)} exists. Overwrite?`,
-      });
-      checkCancel(shouldOverwrite);
-      if (!shouldOverwrite) {
-        cancel('Aborted.');
-        process.exit(0);
-      }
+    const todayStr = siteToday();
+    const plan = planSingle(selectedTrack, todayStr);
+    const saved = await saveMusicPlan(PROJECT_ROOT, plan, {
+      dryRun,
+      confirmOverwrite: async (conflicts) => {
+        const answer = await confirm({
+          message: `Overwrite ${conflicts.join(', ')}?`,
+          initialValue: false,
+        });
+        checkCancel(answer);
+        return answer;
+      },
+      loadCover: () => downloadCover(url => fetch(url, { agent }), selectedTrack.artworkUrl100),
+    });
+    if (!saved) {
+      cancel(dryRun ? 'Dry run complete. No files written.' : 'Aborted.');
+      process.exit(0);
     }
-
-    await fs.writeFile(yamlPath, yamlContent);
 
     // 风格化表格
     printResultTable('MUSIC ENTRY CREATED', [
       { label: 'Track', value: selectedTrack.trackName },
       { label: 'Artist', value: selectedTrack.artistName },
-      { label: 'File', value: color.underline(yamlFileName) },
+      { label: 'File', value: color.underline(`${plan.slug}.yaml`) },
       { label: 'Date', value: todayStr }
     ]);
 
   } catch (error) {
     s.stop(color.red('Error occurred'));
     console.error(error);
+    process.exitCode = 1;
   }
 }
 
-main().catch(console.error);
+main().catch(error => { console.error(error); process.exitCode = 1; });

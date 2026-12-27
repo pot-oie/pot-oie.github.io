@@ -1,10 +1,10 @@
-import fs from "fs-extra";
+import { siteToday } from "../src/utils/siteDate.mjs";
+import { downloadCover, planAlbum, saveMusicPlan } from "./lib/musicWrites.mjs";
 import path from "path";
 import fetch from "node-fetch";
 import { fileURLToPath } from "url";
 import {
   fetchAlbumTracks,
-  generateMusicSlug,
   searchItunes,
 } from "./lib/musicMetadata.mjs";
 import {
@@ -12,7 +12,6 @@ import {
   outro,
   select,
   text,
-  confirm,
   spinner,
   isCancel,
   cancel,
@@ -22,15 +21,6 @@ import color from "picocolors";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.join(__dirname, "..");
-
-const PATHS = {
-  albumContent: path.join(PROJECT_ROOT, "src/content/albums"),
-  musicContent: path.join(PROJECT_ROOT, "src/content/music"),
-  musicAssets: path.join(PROJECT_ROOT, "src/assets/music"),
-};
-
-// 确保基础目录存在
-Object.values(PATHS).forEach((p) => fs.ensureDirSync(p));
 
 // ================= 辅助函数 =================
 function checkCancel(value) {
@@ -109,135 +99,21 @@ async function handleAlbum() {
     const tracks = resolvedAlbum.tracks;
     s.stop(color.dim(`Fetched ${tracks.length} tracks (${resolvedAlbum.storefront})`));
 
-    // 4. 准备目录结构
-    const albumSlug = generateMusicSlug(
-      selectedAlbum.collectionName,
-      selectedAlbum.collectionId,
-      selectedAlbum.storefront,
-    );
-    const albumContentDir = path.join(PATHS.musicContent, albumSlug);
-    const albumAssetsDir = path.join(PATHS.musicAssets, albumSlug);
-    const albumEntityPath = path.join(PATHS.albumContent, `${albumSlug}.yaml`);
+    const today = siteToday();
+    const plan = planAlbum(selectedAlbum, tracks, today);
+    const saved = await saveMusicPlan(PROJECT_ROOT, plan, {
+      dryRun: process.argv.includes("--dry-run"),
+      loadCover: () => downloadCover(fetch, selectedAlbum.artworkUrl100),
+    });
+    if (!saved) return outro("Dry run complete. No files written.");
 
-    fs.ensureDirSync(albumContentDir);
-    fs.ensureDirSync(albumAssetsDir);
-
-    // 5. 下载高精度专辑封面 (整张专辑只需下载一次)
-    s.start(color.blue("› Downloading HD cover art..."));
-    const highResUrl = selectedAlbum.artworkUrl100.replace(
-      "100x100bb",
-      "1000x1000bb",
-    );
-    const coverFilename = "cover.jpg";
-    const coverPath = path.join(albumAssetsDir, coverFilename);
-
-    const imgRes = await fetch(highResUrl);
-    const buffer = await imgRes.arrayBuffer();
-    await fs.writeFile(coverPath, Buffer.from(buffer));
-    s.stop(color.dim(`Cover saved to ${albumSlug}/cover.jpg`));
-
-    // 6. 循环生成每首歌的 YAML
-    s.start(color.green("› Generating YAML files & Collecting track IDs..."));
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const releaseDate = selectedAlbum.releaseDate?.split("T")[0] ?? todayStr;
-
-    const albumContent = `title: "${selectedAlbum.collectionName}"
-artist: "${selectedAlbum.artistName}"
-coverImage: "../../assets/music/${albumSlug}/cover.jpg"
-releaseDate: ${releaseDate}
-`;
-    await fs.writeFile(albumEntityPath, albumContent);
-
-    // 用于存储生成的 MDX 正文内容
-    let mdxTrackList = "";
-
-    for (const track of tracks) {
-      const rawName =
-        track.trackName || track.trackCensoredName || "Unknown Track";
-      const trackSlug = generateMusicSlug(
-        rawName,
-        track.trackId,
-        selectedAlbum.storefront,
-      );
-
-      const trackNum = track.trackNumber;
-      const trackNumberFormatted = String(trackNum).padStart(2, "0");
-
-      const yamlFileName = `${trackNumberFormatted}-${trackSlug}.yaml`;
-      const yamlPath = path.join(albumContentDir, yamlFileName);
-
-      // 构建用于 MDX 的 trackId (不带后缀，带专辑子目录)
-      const trackId = `${albumSlug}/${trackNumberFormatted}-${trackSlug}`;
-
-      const artistsName =
-        track.artistName || selectedAlbum.artistName || "Unknown Artist";
-      const searchKey = `${rawName} ${artistsName}`;
-
-      const spotifyLink = track.external_urls?.spotify || "";
-      const neteaseLink = `https://music.163.com/#/search/m/?s=${encodeURIComponent(searchKey)}`;
-      const qqLink = `https://y.qq.com/n/ryqq/search?w=${encodeURIComponent(searchKey)}`;
-      const previewUrl = track.previewUrl || "";
-
-      const yamlContent = `title: "${rawName}"
-artist: "${artistsName}"
-albumId: "${albumSlug}"
-trackNumber: ${trackNum}
-recordedAt: ${todayStr}
-audioPreview: "${previewUrl}"
-links:
-  spotify: "${spotifyLink}"
-  netease: "${neteaseLink}"
-  qqMusic: "${qqLink}"
-`;
-      await fs.writeFile(yamlPath, yamlContent);
-
-      // 动态拼接 MDX 内容行
-      mdxTrackList += `### ${trackNumberFormatted}. ${rawName} <TrackControl trackId="${trackId}" />\n\n`;
-      mdxTrackList += `<ScoreBox score={0.0} label="单曲评分" />\n\n`; // 预留评分组件
-    }
-
-    // 7. 生成 MDX 文章草稿
-    s.message(color.green("› Creating MDX draft..."));
-    const blogPath = path.join(
-      PROJECT_ROOT,
-      "src/content/blog",
-      `${albumSlug}.mdx`,
-    );
-
-    const mdxContent = `---
-title: "《${selectedAlbum.collectionName}》"
-description: "在这里输入专辑简评..."
-pubDate: "${todayStr}"
-category: "life"
-lifeCategory: "album"
-heroImage: "../../assets/music/${albumSlug}/cover.jpg"
-albumId: "${albumSlug}"
----
-import TrackControl from "../../components/TrackControl.astro";
-import ScoreBox from "../../components/ScoreBox.astro";
-
-<ScoreBox score={0.0} label="整专表现" />
-
-${mdxTrackList}`;
-
-    await fs.writeFile(blogPath, mdxContent);
-    s.stop(color.green("✔ YAMLs & MDX draft generated successfully"));
-
-    console.log();
-    console.log(
-      color.cyan(
-        `  MDX Article:  ${color.underline("src/content/blog/" + albumSlug + ".mdx")}`,
-      ),
-    );
-    console.log(color.cyan(`  Album Folder:  ${color.underline(albumSlug)}`));
-    console.log(color.cyan(`  Total Tracks:  ${tracks.length}`));
-    console.log();
-
+    console.log(color.cyan(`  MDX draft: src/content/blog/${plan.slug}.mdx`));
+    console.log(color.cyan(`  Album folder: ${plan.slug}/ (${tracks.length} tracks)`));
     outro(color.green("Album scraping complete!"));
   } catch (error) {
-    s.stop(color.red("Error occurred"));
+    s.stop(color.red("Album import failed"));
     console.error(error);
+    process.exitCode = 1;
   }
 }
 

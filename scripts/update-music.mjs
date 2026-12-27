@@ -1,4 +1,6 @@
-import fs from 'fs-extra';
+import fs from 'node:fs/promises';
+import { parseDocument } from 'yaml';
+import { inspectTargets, writeBatch } from './lib/contentWrites.mjs';
 import path from 'path';
 import fetch from 'node-fetch';
 import { HttpsProxyAgent } from 'https-proxy-agent';
@@ -31,7 +33,7 @@ async function main() {
 
   try {
     const files = await fs.readdir(MUSIC_DIR, { recursive: true });
-    const yamlFiles = files.filter(f => f.endsWith('.yaml') || f.endsWith('.mdx') || f.endsWith('.md'));
+    const yamlFiles = files.filter(f => /\.ya?ml$/i.test(f));
     
     if (yamlFiles.length === 0) {
       console.log(color.yellow('No music files found.'));
@@ -43,22 +45,18 @@ async function main() {
     let failedCount = 0;
 
     for (const file of yamlFiles) {
-      const filePath = path.join(MUSIC_DIR, file);
-      let content = await fs.readFile(filePath, 'utf-8');
-
-      // 1. 如果已经存在 audioPreview，说明更新过了或本身就有，跳过
-      if (content.includes('audioPreview:')) {
+      const originals = await inspectTargets(MUSIC_DIR, [file]);
+      const document = parseDocument(originals.get(file).toString('utf8'));
+      if (document.errors.length) throw document.errors[0];
+      const preview = document.get('audioPreview');
+      if (preview != null && String(preview).trim()) {
         skippedCount++;
         continue;
       }
 
-      // 2. 正则提取 title 和 artist (支持带引号和不带引号的 YAML 写法)
-      const titleMatch = content.match(/title:\s*["']?(.*?)["']?$/m);
-      const artistMatch = content.match(/artist:\s*["']?(.*?)["']?$/m);
-
-      if (titleMatch && artistMatch) {
-        const title = titleMatch[1];
-        const artist = artistMatch[1];
+      const title = document.get('title');
+      const artist = document.get('artist');
+      if (typeof title === 'string' && typeof artist === 'string') {
         const query = `${title} ${artist}`;
 
         process.stdout.write(color.dim(`› Searching preview for `) + color.cyan(`${title} - ${artist}... `));
@@ -72,12 +70,12 @@ async function main() {
           const best = matches[0];
 
           if (best && best.score >= 7) {
-            const previewUrl = best.result.previewUrl;
-            
-            // 4. 将 audioPreview 插入到 recordedAt 所在行的下方
-            content = content.replace(/^(recordedAt:.*)$/m, `$1\naudioPreview: "${previewUrl}"`);
-            
-            await fs.writeFile(filePath, content);
+            document.set('audioPreview', best.result.previewUrl);
+            if (process.argv.includes('--dry-run')) {
+              console.log('Would update ' + file);
+              continue;
+            }
+            await writeBatch(MUSIC_DIR, [{ name: file, content: document.toString({ lineWidth: 0 }) }], originals);
             console.log(color.green(`✔ Updated (${best.result.storefront})`));
             updatedCount++;
           } else {
@@ -85,7 +83,8 @@ async function main() {
             failedCount++;
           }
         } catch (fetchErr) {
-          console.log(color.red('✖ Network Error'));
+          console.error(color.red('✖ Update failed'), fetchErr);
+          process.exitCode = 1;
           failedCount++;
         }
       } else {
@@ -103,7 +102,8 @@ async function main() {
     console.log(color.dim('─'.repeat(40)) + '\n');
 
   } catch (error) {
-    console.error(color.red('Error reading directory:'), error);
+    console.error(color.red('Update failed:'), error);
+    process.exitCode = 1;
   }
 }
 

@@ -34,3 +34,11 @@ src/content/blog/ssl-01-overview.mdx
 src/content/blog/ssl-02-generative-em.mdx
 src/content/blog/ssl-03-low-density-separation.mdx
 src/content/blog/ssl-04-graph-smoothness.mdx
+
+# Playwright reports, traces and measurements
+/test-results/
+/playwright-report/
+/output/quality/
+
+# Interrupted content imports may leave local recovery data
+.import-*/
