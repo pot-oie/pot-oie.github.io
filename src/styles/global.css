@@ -641,3 +641,20 @@ a:hover {
 ::view-transition-new(root) {
   animation-duration: 0.3s; /* 让页面切换稍微快一点 */
 }
+
+/* Keyboard focus must survive component utility resets and theme switches. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--reading-nav-trigger-active-text);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *, *::before, *::after, ::view-transition-old(root), ::view-transition-new(root) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -3,16 +3,10 @@
 import { Icon } from "astro-icon/components";
 ---
 
-{
-  /* search-modal: 
-  最外层容器，z-index 100 保证在最上层。
-*/
-}
-<div
+<dialog
   id="search-modal"
-  class="fixed inset-0 z-100 hidden"
-  role="dialog"
-  aria-modal="true"
+  aria-label="站内搜索"
+  class="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none border-0 bg-transparent p-0 text-inherit backdrop:bg-transparent"
 >
   {/* 1. 背景遮罩 */}
   <div
@@ -53,7 +47,7 @@ import { Icon } from "astro-icon/components";
           {/* 右上角关闭按钮 (X) */}
           <button
             id="close-search-btn"
-            class="absolute top-4 right-4 p-2 text-zinc-400 hover:text-vermilion transition-colors rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            class="absolute top-4 right-4 p-2 text-zinc-600 dark:text-zinc-300 hover:text-vermilion transition-colors rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800"
             aria-label="Close"
           >
             <Icon name="mingcute:close-line" class="w-6 h-6" />
@@ -72,7 +66,9 @@ import { Icon } from "astro-icon/components";
               type="text"
               id="search-input"
               placeholder="Search..."
-              class="w-full bg-transparent border-0 border-b-2 border-zinc-200 dark:border-zinc-700 py-4 pl-10 pr-20 text-2xl font-serif font-bold text-ink-900 dark:text-zinc-100 placeholder-zinc-300 dark:placeholder-zinc-600 focus:outline-none focus:border-vermilion dark:focus:border-vermilion transition-colors"
+              aria-label="Search..."
+              autofocus
+              class="w-full bg-transparent border-0 border-b-2 border-zinc-200 dark:border-zinc-700 py-4 pl-10 pr-20 text-2xl font-serif font-bold text-ink-900 dark:text-zinc-100 placeholder-zinc-600 dark:placeholder-zinc-400 focus:outline-none focus:border-vermilion dark:focus:border-vermilion transition-colors"
               autocomplete="off"
             />
 
@@ -80,7 +76,7 @@ import { Icon } from "astro-icon/components";
             {/* 绝对定位，加了 z-index 确保可点，加了 font-bold 和 tracking */}
             <button
               id="clear-search-btn"
-              class="absolute right-0 top-[55%] -translate-y-1/2 z-10 hidden px-3 py-1 text-xs font-sans font-bold tracking-[0.15em] text-zinc-400 hover:text-vermilion transition-colors cursor-pointer uppercase select-none"
+              class="absolute right-0 top-[55%] -translate-y-1/2 z-10 hidden px-3 py-1 text-xs font-sans font-bold tracking-[0.15em] text-zinc-600 dark:text-zinc-300 hover:text-vermilion transition-colors cursor-pointer uppercase select-none"
               type="button"
             >
               Clear
@@ -92,23 +88,20 @@ import { Icon } from "astro-icon/components";
         <div class="bg-zinc-50 dark:bg-black/20 min-h-[100px]">
           {/* 各种状态提示 */}
           <div
-            id="search-loading"
-            class="hidden p-8 text-center text-zinc-400 font-serif italic"
+            id="search-loading" role="status"
+            class="hidden p-8 text-center text-zinc-600 dark:text-zinc-300 font-serif italic"
           >
             Searching...
           </div>
           <div
-            id="search-error"
-            class="hidden p-8 text-center text-zinc-400 font-serif italic"
+            id="search-error" role="alert"
+            class="hidden p-8 text-center text-zinc-600 dark:text-zinc-300 font-serif italic"
           >
-            <p>Search is only available in production.</p>
-            <p class="text-xs mt-2 font-sans not-italic opacity-60">
-              (Run npm run build && npm run preview)
-            </p>
+            <p>暂时无法搜索，请稍后重试。</p>
           </div>
           <div
-            id="search-empty"
-            class="hidden p-8 text-center text-zinc-400 font-serif italic"
+            id="search-empty" role="status"
+            class="hidden p-8 text-center text-zinc-600 dark:text-zinc-300 font-serif italic"
           >
             No results found.
           </div>
@@ -127,10 +120,9 @@ import { Icon } from "astro-icon/components";
       <div class="h-20 shrink-0"></div>
     </div>
   </div>
-</div>
+</dialog>
 
 <script>
-  // @ts-ignore
   import type * as Pagefind from "/pagefind/pagefind.js";
   import {
     getSearchOutcomeEvent,
@@ -138,7 +130,11 @@ import { Icon } from "astro-icon/components";
   } from "../scripts/runtime/analytics";
   import { isBlogArchiveRoutePath } from "../domain/blogRoutes";
 
-  let pagefind: typeof Pagefind | null = null;
+  let pagefindReady: Promise<typeof Pagefind> | undefined;
+  let debounceTimer: number | undefined;
+  let searchVersion = 0;
+  let previousOverflow = "";
+  let trigger: HTMLElement | null = null;
   const MAX_VISIBLE_RESULTS = 10;
   const MAX_SUMMARY_RESULTS = 1;
   const RAW_CANDIDATE_LIMIT = 30;
@@ -310,10 +306,10 @@ import { Icon } from "astro-icon/components";
   // 将 DOM 元素的引用移入函数内部，确保每次都能获取到当前页面的最新元素
   function getElements() {
     return {
-      modal: document.getElementById("search-modal"),
+      modal: document.querySelector<HTMLDialogElement>("#search-modal"),
       container: document.getElementById("search-container"),
       backdrop: document.getElementById("search-backdrop"),
-      input: document.getElementById("search-input") as HTMLInputElement,
+      input: document.querySelector<HTMLInputElement>("#search-input"),
       resultsList: document.getElementById("search-results"),
       clearBtn: document.getElementById("clear-search-btn"),
       loadingState: document.getElementById("search-loading"),
@@ -322,58 +318,65 @@ import { Icon } from "astro-icon/components";
     };
   }
 
-  async function initPagefind() {
-    if (pagefind) return true;
-    try {
-      const url = "/pagefind/pagefind.js";
-
-      pagefind = (await import(/* @vite-ignore */ url)) as typeof Pagefind;
-
-      if (pagefind) {
-        await pagefind.options({ excerptLength: 20 });
-        return true;
-      }
-      return false;
-    } catch (e) {
-      // 开发环境下捕获错误，不影响页面其他功能
-      console.warn("Pagefind search is not available in dev mode.");
-      return false;
-    }
+  async function initPagefind(): Promise<typeof Pagefind> {
+    const url = "/pagefind/pagefind.js";
+    const module: typeof Pagefind = await import(/* @vite-ignore */ url);
+    await module.options({ excerptLength: 20 });
+    return module;
   }
 
-  async function performSearch(query: string) {
-    const els = getElements(); // 获取当前元素
-    const startedAt = performance.now();
-
-    if (!query.trim()) {
-      if (els.emptyState) els.emptyState.classList.add("hidden");
-      renderResults([]);
-      return;
-    }
-
-    els.loadingState?.classList.remove("hidden");
-    els.emptyState?.classList.add("hidden");
+  // Invalidating on input (before the debounce) also discards late Pagefind
+  // responses, errors and metrics from a previous query or a swapped page.
+  function resetSearch() {
+    clearTimeout(debounceTimer);
+    searchVersion++;
+    const els = getElements();
+    els.resultsList?.replaceChildren();
+    els.loadingState?.classList.add("hidden");
     els.errorState?.classList.add("hidden");
-    if (els.resultsList) els.resultsList.innerHTML = "";
+    els.emptyState?.classList.add("hidden");
+    els.clearBtn?.classList.add("hidden");
+  }
 
-    const success = await initPagefind();
-    if (!success || !pagefind) {
+  async function performSearch(query: string, version: number) {
+    const els = getElements();
+    const startedAt = performance.now();
+    els.loadingState?.classList.remove("hidden");
+
+    let pagefind: typeof Pagefind;
+    try {
+      pagefind = await (pagefindReady ??= initPagefind().catch((error) => {
+        pagefindReady = undefined;
+        throw error;
+      }));
+    } catch {
+      if (version !== searchVersion) return;
       els.loadingState?.classList.add("hidden");
-      // 仅在真正需要搜索时才显示错误（比如开发模式下）
       els.errorState?.classList.remove("hidden");
-      trackAnalyticsEvent({
-        event: "search_error",
-        value: "pagefind_unavailable",
-      });
+      trackAnalyticsEvent({ event: "search_error", value: "pagefind_unavailable" });
       return;
     }
 
+    if (version !== searchVersion) return;
     try {
       const search = await pagefind.search(query);
+      if (version !== searchVersion) return;
 
-      // 先扩大候选池，再应用正文优先和概括页限流策略。
+      // Pagefind 1.4 catches shard failures internally and caches the failed
+      // load. When resource timing exposes the HTTP error, allow a clean retry.
+      const failedShard = performance.getEntriesByType("resource").some((entry) =>
+        entry.startTime >= startedAt &&
+        entry.name.startsWith(location.origin + "/pagefind/index/") &&
+        (entry as PerformanceResourceTiming).responseStatus >= 400,
+      );
+      if (failedShard) {
+        pagefindReady = undefined;
+        await pagefind.destroy();
+        throw new Error("Search index unavailable");
+      }
       const rawCandidates = search.results.slice(0, RAW_CANDIDATE_LIMIT);
-      const data = await Promise.all(rawCandidates.map((r: any) => r.data()));
+      const data = await Promise.all(rawCandidates.map((result) => result.data()));
+      if (version !== searchVersion) return;
       const classified = data.map(classifyResult);
       const { visible } = pickVisibleResults(classified);
 
@@ -389,6 +392,7 @@ import { Icon } from "astro-icon/components";
         durationMs,
       });
     } catch {
+      if (version !== searchVersion) return;
       els.loadingState?.classList.add("hidden");
       els.errorState?.classList.remove("hidden");
       trackAnalyticsEvent({
@@ -426,9 +430,9 @@ import { Icon } from "astro-icon/components";
   // 为 results 参数添加类型
   function renderResults(results: ClassifiedSearchResult[]) {
     const els = getElements();
-    if (!els.resultsList) return;
-
-    els.resultsList.innerHTML = "";
+    const list = els.resultsList;
+    if (!list) return;
+    list.replaceChildren();
 
     if (results.length === 0 && els.input?.value.trim()) {
       els.emptyState?.classList.remove("hidden");
@@ -472,110 +476,97 @@ import { Icon } from "astro-icon/components";
       header.append(badge, title);
       link.append(header, excerpt);
       li.append(link);
-      els.resultsList.appendChild(li);
+      list.appendChild(li);
     });
   }
 
-  function openModal() {
-    const els = getElements();
-    if (!els.modal || !els.container || !els.backdrop) return;
-
-    els.modal.classList.remove("hidden");
-    document.body.style.overflow = "hidden";
-
-    void els.modal.offsetWidth;
-    els.backdrop.classList.remove("opacity-0");
-    els.container.classList.remove("opacity-0", "scale-95");
-    els.container.classList.add("opacity-100", "scale-100");
-
-    // 增加非空断言或检查
-    setTimeout(() => els.input?.focus(), 100);
+  function openModal(opener: HTMLElement | null) {
+    const { modal, input, container, backdrop } = getElements();
+    if (!modal || !container || !backdrop || !input) return;
+    if (!modal.open) {
+      trigger = opener ?? document.querySelector<HTMLElement>(".open-search-btn");
+      previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      modal.showModal();
+      void modal.offsetWidth;
+      backdrop.classList.remove("opacity-0");
+      container.classList.remove("opacity-0", "scale-95");
+    }
+    input.focus();
   }
 
   function closeModal() {
-    const els = getElements();
-    if (!els.modal || !els.container || !els.backdrop) return;
-    document.body.style.overflow = "";
-
-    els.backdrop.classList.add("opacity-0");
-    els.container.classList.remove("opacity-100", "scale-100");
-    els.container.classList.add("opacity-0", "scale-95");
-
-    setTimeout(() => {
-      els.modal?.classList.add("hidden");
-    }, 300);
+    const { modal, input, container, backdrop } = getElements();
+    if (!modal?.open) return;
+    resetSearch();
+    if (input) input.value = "";
+    document.body.style.overflow = previousOverflow;
+    modal.close();
+    backdrop?.classList.add("opacity-0");
+    container?.classList.add("opacity-0", "scale-95");
+    trigger?.focus({ preventScroll: true });
+    trigger = null;
   }
 
-  let debounceTimer: any;
+  document.addEventListener("input", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.id !== "search-input") return;
+    resetSearch();
+    const query = input.value.trim();
+    if (!query) return;
+    getElements().clearBtn?.classList.remove("hidden");
+    const version = searchVersion;
+    debounceTimer = window.setTimeout(() => performSearch(query, version), 300);
+  });
 
-  function init() {
-    const els = getElements();
-
-    // 重新绑定 Input 事件
-    if (els.input) {
-      // 移除旧监听器
-      const newInput = els.input.cloneNode(true) as HTMLInputElement;
-      els.input.parentNode?.replaceChild(newInput, els.input);
-
-      newInput.addEventListener("input", (e) => {
-        const val = (e.target as HTMLInputElement).value;
-        const currentEls = getElements(); // 重新获取
-        if (val) currentEls.clearBtn?.classList.remove("hidden");
-        else currentEls.clearBtn?.classList.add("hidden");
-
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-          performSearch(val);
-        }, 300);
-      });
-    }
-
-    // 重新绑定 Clear 按钮
-    if (els.clearBtn) {
-      const newBtn = els.clearBtn.cloneNode(true);
-      els.clearBtn.parentNode?.replaceChild(newBtn, els.clearBtn);
-      newBtn.addEventListener("click", () => {
-        const currentEls = getElements();
-        if (currentEls.input) {
-          currentEls.input.value = "";
-          currentEls.input.focus();
-        }
-        currentEls.clearBtn?.classList.add("hidden");
-        renderResults([]);
-        currentEls.emptyState?.classList.add("hidden");
-      });
-    }
-
-    // 全局事件委托
-    document.removeEventListener("click", handleGlobalClick);
-    document.removeEventListener("keydown", handleGlobalKeydown);
-    document.addEventListener("click", handleGlobalClick);
-    document.addEventListener("keydown", handleGlobalKeydown);
-  }
-
-  function handleGlobalClick(e: MouseEvent) {
-    const target = e.target as HTMLElement;
-    if (target.closest(".open-search-btn")) {
-      e.preventDefault();
-      openModal();
-    }
-    if (
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const opener = target.closest<HTMLElement>(".open-search-btn");
+    if (opener) {
+      event.preventDefault();
+      openModal(opener);
+    } else if (target.closest("#clear-search-btn")) {
+      resetSearch();
+      const { input } = getElements();
+      if (input) {
+        input.value = "";
+        input.focus();
+      }
+    } else if (
       target.closest("#close-search-btn") ||
-      target.id === "search-backdrop-click"
+      (target.closest("#search-modal") && !target.closest("#search-container"))
     ) {
       closeModal();
     }
-  }
+  });
 
-  function handleGlobalKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") closeModal();
-    if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-      e.preventDefault();
-      openModal();
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      const active = document.activeElement;
+      openModal(active instanceof HTMLElement && active !== document.body ? active : null);
+      return;
     }
-  }
+    if (event.key !== "Tab") return;
+    const { modal } = getElements();
+    if (!modal?.open) return;
+    const controls = Array.from(modal.querySelectorAll<HTMLElement>("button, input, a[href]"))
+      .filter((element) => element.getClientRects().length > 0);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  });
 
-  document.addEventListener("astro:page-load", init);
+  document.addEventListener("cancel", (event) => {
+    if (event.target !== getElements().modal) return;
+    event.preventDefault();
+    closeModal();
+  }, true);
+  document.addEventListener("astro:before-swap", closeModal);
 </script>
 
 <style>

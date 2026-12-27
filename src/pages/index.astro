@@ -22,13 +22,7 @@ const allPosts = getPublishedBlogPosts(blogEntries);
 const sortedPosts = sortBlogPostsByPublicationDate(allPosts);
 const recentPosts = sortedPosts.slice(0, 5);
 
-// 随机文章逻辑
-let randomPostUrl = "/blog";
-if (allPosts.length > 0) {
-  const randomIndex = Math.floor(Math.random() * allPosts.length);
-  const randomPost = allPosts[randomIndex];
-  randomPostUrl = getBlogPostHref(randomPost);
-}
+const postUrls = allPosts.map(getBlogPostHref);
 
 // 获取最近观影记录；仍有未开始季度的剧集优先展示
 const watchPosts = await getCollection("watch");
@@ -57,7 +51,7 @@ const pageDescription = "Pot's Blog - 思想的流淌与记录";
         href={currentSpaceEdition.href}
         aria-label={`浏览 Pot's Space ${currentSpaceEdition.year} 年度版本`}
         data-astro-reload
-        class="group relative inline-block !text-ink-300 dark:!text-zinc-500 italic transition-colors hover:!text-vermilion dark:hover:!text-vermilion focus-visible:!text-vermilion"
+        class="group relative inline-block !text-ink-500 dark:!text-zinc-400 italic transition-colors hover:!text-vermilion dark:hover:!text-vermilion focus-visible:!text-vermilion"
       >
         Space
         <span
@@ -105,7 +99,8 @@ const pageDescription = "Pot's Blog - 思想的流淌与记录";
 
       {/* 副操作：Random Walk (带图标) */}
       <a
-        href={randomPostUrl}
+        href={postUrls[0] ?? "/blog/"}
+        data-random-posts={JSON.stringify(postUrls)}
         class="js-delayed-link inline-flex items-center gap-2 text-sm font-serif font-bold tracking-widest uppercase text-ink-400 dark:text-zinc-500 transition-all group
                hover:text-vermilion dark:hover:text-vermilion
                active:text-vermilion active:scale-95
@@ -271,6 +266,10 @@ const pageDescription = "Pot's Blog - 思想的流淌与记录";
         const mouseEvent = e as MouseEvent;
         const target = e.currentTarget as HTMLAnchorElement;
 
+        if (target.dataset.randomPosts) {
+          const posts: string[] = JSON.parse(target.dataset.randomPosts);
+          if (posts.length) target.href = posts[Math.floor(Math.random() * posts.length)];
+        }
         const groupContainer = target.closest(".group");
 
         // 检查是否已经激活，或者是否按下了 ctrl/command

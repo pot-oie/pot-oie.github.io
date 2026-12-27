@@ -120,7 +120,7 @@ const triggerGridClass = hasSeries && hasToc ? "grid-cols-2" : "grid-cols-1";
                         <a
                           href={item.href}
                           aria-current={item.current ? "page" : undefined}
-                          aria-label={`${section.title} ${item.order}. ${accessibleTitle}`}
+                          aria-description={section.title}
                           title={accessibleTitle}
                           class:list={[
                             "mobile-reading-link group grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-2 rounded-sm px-2 py-1.5 text-sm leading-tight text-balance wrap-break-word whitespace-normal transition-colors duration-200",

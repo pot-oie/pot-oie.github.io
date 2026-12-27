@@ -22,7 +22,7 @@ const sections = series.sections.length
       data-pagefind-ignore
     >
       <div class="shrink-0 mb-2 border-b border-ink-200/50 pb-1.5 dark:border-zinc-800/80">
-        <p class="mb-1 text-[0.65rem] font-semibold uppercase tracking-widest text-vermilion/85">
+        <p class="mb-1 text-[0.65rem] font-semibold uppercase tracking-widest text-vermilion dark:text-red-400">
           Series
         </p>
         <h2 class="truncate font-serif text-base font-bold tracking-wide text-ink-900 dark:text-zinc-100">
@@ -79,7 +79,7 @@ const sections = series.sections.length
                       <a
                         href={item.href}
                         aria-current={item.current ? "page" : undefined}
-                        aria-label={`${section.title} ${item.order}. ${accessibleTitle}`}
+                        aria-description={section.title}
                         title={accessibleTitle}
                         class:list={[
                           "series-link group grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-2 rounded-sm px-1.5 py-1 leading-tight text-balance wrap-break-word whitespace-normal transition-colors duration-200",
@@ -98,7 +98,7 @@ const sections = series.sections.length
                         >
                           {item.order}
                         </span>
-                        <span class="min-w-0 truncate text-xs">{subtitle}</span>
+                        <span class="min-w-0 truncate text-xs">{accessibleTitle}</span>
                       </a>
                     </li>
                   );

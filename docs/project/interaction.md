@@ -116,7 +116,9 @@ Important consumers:
 - `TrackControl.astro`
 - `AlbumSidebar.astro`
 
-The global audio element has `transition:persist`, so playback state can survive Astro page transitions.
+The global audio element has `transition:persist`. On every Astro page load,
+the controller restores play state and target volume through `pot:audio-state`
+and sends current time and duration through `pot:audio-progress`.
 
 ## Keyboard Shortcuts
 
@@ -124,6 +126,13 @@ The global audio element has `transition:persist`, so playback state can survive
 
 - `Escape`: close search modal.
 - `Ctrl+K` or `Meta+K`: open search modal.
+
+Search uses a native modal dialog. Tab and Shift+Tab cycle through visible
+controls. Closing restores focus and the previous body overflow setting.
+Editing or clearing the input, closing the dialog and swapping pages invalidate
+pending work. Superseded responses cannot render results or emit analytics.
+When Resource Timing exposes an HTTP failure for a Pagefind index shard,
+the controller clears the cached instance and shows a retryable error.
 
 Pagefind result links for detail pages include `#pf-text-*` hashes derived from
 the rendered excerpt. `src/scripts/runtime/hashScroll.ts`, mounted through
@@ -144,6 +153,7 @@ When adding a new global shortcut, check for conflicts here first.
 - watch grid/scroll view toggle
 - active-state cleanup for BFCache restore
 - delayed navigation for selected links/cards
+- Random Walk selection from published URLs on click, with a static fallback
 
 This behavior is page-local and should not move into shared components unless it is reused elsewhere.
 
@@ -163,7 +173,16 @@ before adjacent-month or direct-month navigation and restores it after the next
 default, provides a reversible expand/collapse control, and temporarily reveals
 all matching rows while search or recorded-month filters are active.
 
+Links to `/music/#music-track-…` reveal the destination before hash scrolling.
+A hidden target expands the archive if needed and clears conflicting filters.
+The mobile day dialog closes on track selection, page swap or crossing into
+the desktop layout. A resize restores focus to the original date.
+
 ### Technical Post Detail
+
+Lenis smooths scrolling with automatic anchor handling disabled. The reader
+resolves decoded heading IDs through `getElementById` and passes elements to
+Lenis. Reduced motion uses native scrolling.
 
 `src/layouts/TechPost.astro` composes the technical-post presentation with
 `TechnicalReadingRuntime.astro` and `TechnicalCodeRuntime.astro`. Their focused
@@ -220,6 +239,14 @@ Current examples:
 - Desktop series internal item list and table-of-contents sidebar in `TechPost.astro`.
 - Mobile technical-post reading toggle panels in `MobileReadingNavigation.astro`.
 - Music calendar day-detail lists on mobile and long desktop day popovers.
+
+## Keyboard and motion
+
+The normal header follows a skip-to-main link. Its mobile disclosure
+keeps collapsed links inert and returns focus on Escape. Initial reduced
+motion skips Lenis. Technical code surfaces accept keyboard scrolling
+and expose named controls with expansion state. The full focus and
+modal contract lives in [accessibility.md](accessibility.md).
 
 ## Maintenance Checklist
 

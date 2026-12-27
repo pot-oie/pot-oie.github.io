@@ -38,7 +38,7 @@ const itemClass =
         <Icon name={item.icon} class="w-4 h-4" />
         <span>{item.label}</span>
         {item.count !== undefined && (
-          <span class="ml-0.5 text-[10px] opacity-55">
+          <span class="ml-0.5 text-[10px]">
             {String(item.count).padStart(2, "0")}
           </span>
         )}

@@ -455,13 +455,12 @@ const maxH = Math.max(...initialHeights, 3);
   }
 </style>
 
-<script define:vars={{ initialHeights, maxH }}>
+<script is:inline define:vars={{ initialHeights, maxH }}>
   let left = 0;
   let right = initialHeights.length - 1;
   let leftMax = 0;
   let rightMax = 0;
   let totalWater = 0;
-  let isFinished = false;
 
   const btnStep = document.getElementById("btn-step");
   const btnReset = document.getElementById("btn-reset");
@@ -531,7 +530,6 @@ const maxH = Math.max(...initialHeights, 3);
    */
   function stepForward() {
     if (left >= right) {
-      isFinished = true;
       btnStep.disabled = true;
       expEl.innerHTML =
         "<strong>演示结束！</strong> 左右指针相遇，接雨水总量计算完毕。";
@@ -580,7 +578,6 @@ const maxH = Math.max(...initialHeights, 3);
     leftMax = 0;
     rightMax = 0;
     totalWater = 0;
-    isFinished = false;
     btnStep.disabled = false;
     scoreEl.innerText = "0";
     expEl.innerHTML =

@@ -62,6 +62,8 @@ import Search from "./Search.astro";
             id="mobile-menu-btn"
             class="md:hidden w-9 h-9 rounded-full border border-zinc-300 dark:border-zinc-600 flex items-center justify-center transition-all hover:border-vermilion hover:text-vermilion cursor-pointer group"
             aria-label="菜单"
+            aria-expanded="false"
+            aria-controls="mobile-menu"
           >
             {/* 图标1: 菜单 (默认显示) */}
             <Icon
@@ -84,6 +86,7 @@ import Search from "./Search.astro";
   {/* 移动端下拉菜单 */}
   <div
     id="mobile-menu"
+    inert
     class="absolute top-full left-0 w-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 shadow-ink opacity-0 -translate-y-4 pointer-events-none transition-all duration-300 ease-out md:hidden -z-10"
   >
     <ul
@@ -166,6 +169,8 @@ import Search from "./Search.astro";
 
       const toggleMenu = () => {
         isMenuOpen = !isMenuOpen;
+        newBtn.setAttribute("aria-expanded", String(isMenuOpen));
+        menu.inert = !isMenuOpen;
 
         if (isMenuOpen) {
           // 打开：显示菜单，切换图标
@@ -201,6 +206,15 @@ import Search from "./Search.astro";
       };
 
       newBtn.addEventListener("click", toggleMenu);
+
+      const closeOnEscape = (event) => {
+        if (event.key === "Escape" && isMenuOpen) {
+          toggleMenu();
+          newBtn.focus();
+        }
+      };
+      newBtn.addEventListener("keydown", closeOnEscape);
+      menu.addEventListener("keydown", closeOnEscape);
 
       links.forEach((link) => {
         link.addEventListener("click", () => {

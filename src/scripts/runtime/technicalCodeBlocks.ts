@@ -35,6 +35,7 @@ export function initTechnicalCodeBlocks() {
     const codeElement = pre.querySelector("code");
     if (!codeElement || !(codeElement instanceof HTMLElement)) return;
 
+    codeElement.tabIndex = 0;
     // 【代码块滚动锁定】防止从代码块穿透到页面滚动
     codeElement.addEventListener(
       "wheel",
@@ -66,6 +67,7 @@ export function initTechnicalCodeBlocks() {
 
     // 2. 挂载 macOS 风格的 UI 按钮
     const macCopyBtn = document.createElement("button");
+    macCopyBtn.setAttribute("aria-label", "复制代码");
     macCopyBtn.className = "mac-action-base mac-action-btn mac-copy-btn";
     macCopyBtn.innerHTML = getIconSvg("mac-copy");
 
@@ -85,6 +87,8 @@ export function initTechnicalCodeBlocks() {
     if (isCollapsible) {
       pre.classList.add("collapsed");
       macToggleBtn = document.createElement("button");
+      macToggleBtn.setAttribute("aria-label", "展开或折叠代码");
+      macToggleBtn.setAttribute("aria-expanded", "false");
       macToggleBtn.className =
         "mac-action-base mac-action-btn mac-toggle-btn";
       macToggleBtn.innerHTML = getIconSvg("mac-expand");
@@ -112,6 +116,7 @@ export function initTechnicalCodeBlocks() {
       inkCopyBtn = inkContainer.querySelector(
         ".ink-copy-btn",
       ) as HTMLButtonElement;
+      inkCopyBtn.setAttribute("aria-label", "复制代码");
       inkCopyBtn.innerHTML = getIconSvg("ink-copy");
       inkSuccessMsg = inkContainer.querySelector(
         ".ink-copy-success",
@@ -126,6 +131,8 @@ export function initTechnicalCodeBlocks() {
         ".ink-toggle-btn",
       ) as HTMLButtonElement;
       if (isCollapsible) {
+        inkToggleBtn.setAttribute("aria-label", "展开或折叠代码");
+        inkToggleBtn.setAttribute("aria-expanded", "false");
         inkToggleBtn.innerHTML = getIconSvg("ink-expand");
       } else {
         inkToggleBtn.style.display = "none";
@@ -189,6 +196,8 @@ export function initTechnicalCodeBlocks() {
     if (isCollapsible && macToggleBtn) {
       const handleToggle = () => {
         const isCollapsed = pre.classList.toggle("collapsed");
+        macToggleBtn.setAttribute("aria-expanded", String(!isCollapsed));
+        inkToggleBtn?.setAttribute("aria-expanded", String(!isCollapsed));
         macToggleBtn.innerHTML = getIconSvg(
           isCollapsed ? "mac-expand" : "mac-collapse",
         );

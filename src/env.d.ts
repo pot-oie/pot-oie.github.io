@@ -13,7 +13,7 @@ declare global {
 }
 
 // 声明 Pagefind 模块
-declare module "/pagefind/pagefind.js" {
+declare module "*/pagefind/pagefind.js" {
   export interface PagefindSearchOptions {
     excerptLength?: number;
   }
@@ -41,4 +41,5 @@ declare module "/pagefind/pagefind.js" {
   export function options(opts: PagefindSearchOptions): Promise<void>;
   export function search(query: string): Promise<PagefindResponse>;
   export function init(): Promise<void>;
+  export function destroy(): Promise<void>;
 }

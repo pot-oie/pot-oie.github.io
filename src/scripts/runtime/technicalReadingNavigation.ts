@@ -317,7 +317,7 @@ function initTableOfContents() {
           });
         } else {
           // 原生降级
-          targetElement.scrollIntoView({ behavior: "smooth" });
+          targetElement.scrollIntoView({ behavior: "auto" });
         }
         history.pushState(null, "", targetHash);
       }

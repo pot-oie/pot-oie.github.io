@@ -21,12 +21,12 @@ const shiftExpr = katex.renderToString("i \\gg j \\ \\& \\ 1", {
       逐位检测演示
     </h3>
     <p
-      class="text-center text-xs text-ink-400 dark:text-zinc-500 mb-1 font-sans"
+      class="text-center text-xs text-ink-500 dark:text-zinc-400 mb-1 font-sans"
     >
       <Fragment set:html={shiftExpr} /> = 提取 i 的第 j 位
     </p>
     <p
-      class="text-center text-xs text-ink-300 dark:text-zinc-600 mb-4 font-mono"
+      class="text-center text-xs text-ink-500 dark:text-zinc-400 mb-4 font-mono"
     >
       以 nums = [1, 2, 3] 为例
     </p>
@@ -36,6 +36,7 @@ const shiftExpr = katex.renderToString("i \\gg j \\ \\& \\ 1", {
       <input
         type="range"
         id="sv-slider"
+        aria-label="子集二进制掩码"
         min="0"
         max="7"
         value="5"
@@ -48,12 +49,12 @@ const shiftExpr = katex.renderToString("i \\gg j \\ \\& \\ 1", {
         <span id="sv-i" class="text-xl font-bold text-vermilion w-5 text-center"
           >5</span
         >
-        <span class="text-ink-300 dark:text-zinc-600 text-sm">=</span>
+        <span class="text-ink-500 dark:text-zinc-400 text-sm">=</span>
         <span
           id="sv-bin"
           class="text-sm font-bold text-ink-700 dark:text-zinc-300 tracking-widest"
           >101</span
-        ><sub class="text-[10px] text-ink-300 dark:text-zinc-600 ml-0.5"
+        ><sub class="text-[10px] text-ink-500 dark:text-zinc-400 ml-0.5"
           >(2)</sub
         >
       </div>
@@ -77,7 +78,7 @@ const shiftExpr = katex.renderToString("i \\gg j \\ \\& \\ 1", {
     <!-- ── 汇总表 ── -->
     <div class="border-t border-ink-300/30 pt-3">
       <div
-        class="text-xs font-sans text-ink-400 dark:text-zinc-500 mb-1.5 text-center tracking-wider"
+        class="text-xs font-sans text-ink-500 dark:text-zinc-400 mb-1.5 text-center tracking-wider"
       >
         三位汇总
       </div>
@@ -132,11 +133,11 @@ const shiftExpr = katex.renderToString("i \\gg j \\ \\& \\ 1", {
           ? `<span class="w-9 h-9 md:w-10 md:h-10 inline-flex items-center justify-center rounded-md bg-vermilion text-white font-bold text-base md:text-lg shadow-sm">${val}</span>`
           : `<span class="w-9 h-9 md:w-10 md:h-10 inline-flex items-center justify-center rounded-md bg-ink-300 dark:bg-zinc-600 text-white font-bold text-base md:text-lg">${val}</span>`;
       } else {
-        boxHtml = `<span class="w-9 h-9 md:w-10 md:h-10 inline-flex items-center justify-center rounded-md border border-ink-200 dark:border-zinc-700 text-ink-400 dark:text-zinc-500 text-base md:text-lg">${val}</span>`;
+        boxHtml = `<span class="w-9 h-9 md:w-10 md:h-10 inline-flex items-center justify-center rounded-md border border-ink-200 dark:border-zinc-700 text-ink-500 dark:text-zinc-400 text-base md:text-lg">${val}</span>`;
       }
       const labelHtml = highlight
         ? `<span class="text-[11px] text-vermilion font-bold">${labelText}</span>`
-        : `<span class="text-[11px] text-ink-300 dark:text-zinc-600">${labelText}</span>`;
+        : `<span class="text-[11px] text-ink-500 dark:text-zinc-400">${labelText}</span>`;
       return `<div class="flex flex-col items-center gap-1">${boxHtml}${labelHtml}</div>`;
     };
 
@@ -168,7 +169,7 @@ const shiftExpr = katex.renderToString("i \\gg j \\ \\& \\ 1", {
 
       const verdict = bit
         ? `<span class="inline-flex items-center gap-1.5 text-vermilion font-bold">✓ 选入 nums[${j}] = ${nums[j]}</span>`
-        : `<span class="inline-flex items-center gap-1.5 text-ink-400 dark:text-zinc-500">✗ 不选 nums[${j}] = ${nums[j]}</span>`;
+        : `<span class="inline-flex items-center gap-1.5 text-ink-500 dark:text-zinc-400">✗ 不选 nums[${j}] = ${nums[j]}</span>`;
 
       detail.innerHTML = `
         <!-- Step ① -->
@@ -180,7 +181,7 @@ const shiftExpr = katex.renderToString("i \\gg j \\ \\& \\ 1", {
         </div>
 
         <!-- 箭头 -->
-        <div class="text-center text-ink-300 dark:text-zinc-600 text-[11px] mb-2 font-sans">
+        <div class="text-center text-ink-500 dark:text-zinc-400 text-[11px] mb-2 font-sans">
           ↓ 右移 ${j} 位，让 bit${j} 滑到 bit0 位置
         </div>
 
@@ -193,7 +194,7 @@ const shiftExpr = katex.renderToString("i \\gg j \\ \\& \\ 1", {
         </div>
 
         <!-- 箭头 -->
-        <div class="text-center text-ink-300 dark:text-zinc-600 text-[11px] mb-2 font-sans">
+        <div class="text-center text-ink-500 dark:text-zinc-400 text-[11px] mb-2 font-sans">
           ↓ & 1 只保留最右一位
         </div>
 
@@ -230,14 +231,14 @@ const shiftExpr = katex.renderToString("i \\gg j \\ \\& \\ 1", {
         const rowBg = active ? "bg-ink-100/60 dark:bg-zinc-800/40 rounded" : "";
         const icon = bit
           ? `<span class="text-vermilion font-bold">✓</span>`
-          : `<span class="text-ink-300 dark:text-zinc-600">✗</span>`;
+          : `<span class="text-ink-500 dark:text-zinc-400">✗</span>`;
         const text = bit
           ? `<span class="text-vermilion font-bold">选入 ${nums[j]}</span>`
-          : `<span class="text-ink-300 dark:text-zinc-600 line-through">跳过 ${nums[j]}</span>`;
+          : `<span class="text-ink-500 dark:text-zinc-400 line-through">跳过 ${nums[j]}</span>`;
 
         html += `<div class="flex items-center gap-2 px-3 py-1 ${rowBg} transition-all duration-200">
           <span class="w-8 text-xs text-ink-500 dark:text-zinc-400 shrink-0">j=${j}</span>
-          <span class="text-xs text-ink-400 dark:text-zinc-500 shrink-0">bit${j}=${bit}</span>
+          <span class="text-xs text-ink-500 dark:text-zinc-400 shrink-0">bit${j}=${bit}</span>
           ${icon} ${text}
         </div>`;
       }
