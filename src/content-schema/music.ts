@@ -1,3 +1,4 @@
+import { contentDate } from "./date";
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
 
@@ -13,7 +14,7 @@ export const music = defineCollection({
       albumId: z.string().trim().min(1).optional(),
       trackNumber: z.number().int().positive().optional(),
       coverImage: image().optional(),
-      recordedAt: z.coerce.date(),
+      recordedAt: contentDate,
       audioPreview: z.string().optional(),
       links: z
         .object({

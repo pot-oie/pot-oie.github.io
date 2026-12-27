@@ -1,4 +1,7 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { access, readFile, readdir } from "node:fs/promises";
+import { isBlogDraft } from "../../src/utils/blogDraft";
 import path from "node:path";
 import { parse } from "yaml";
 import {
@@ -14,6 +17,8 @@ import {
 } from "../../src/domain/blogRoutes";
 
 type RawBlogData = {
+  description?: unknown;
+  pubDate?: unknown;
   draft?: unknown;
   category?: unknown;
   lifeCategory?: unknown;
@@ -90,7 +95,7 @@ export async function checkBlogContent(
       body: parsed.body,
       rawData,
       data: {
-        draft: typeof rawData.draft === "boolean" ? rawData.draft : undefined,
+        draft: isBlogDraft(rawData),
         category: getString(rawData.category),
         lifeCategory: getString(rawData.lifeCategory),
         techCategory: getString(rawData.techCategory),
@@ -107,6 +112,7 @@ export async function checkBlogContent(
     diagnostics,
   );
 
+  diagnostics.push(...publicationDiagnostics(projectRoot, entries));
   diagnostics.push(...validateBlogIntegrity(entries, seriesDefinitions));
   diagnostics.push(
     ...(await validateReferences(projectRoot, entries)),
@@ -534,4 +540,24 @@ function toPosixPath(value: string): string {
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+// A local preview includes ignored files. A forced add would publish them in CI.
+export function publicationDiagnostics(root: string, entries: readonly BlogIntegrityEntry[]): BlogIntegrityDiagnostic[] {
+  const publicFiles = entries.filter(({ data }) => !data.draft).map(({ id }) => id);
+  if (!publicFiles.length || !existsSync(path.join(root, ".git"))) return [];
+  const ignored = spawnSync("git", ["check-ignore", "--no-index", "-z", "--stdin"], {
+    cwd: root, input: publicFiles.join("\0") + "\0", encoding: "utf8",
+  });
+  if (ignored.status === 1) return [];
+  if (ignored.status !== 0) throw ignored.error ?? new Error(ignored.stderr);
+  const tracked = new Set(execFileSync("git", ["ls-files", "-z", "--", "src/content/blog"], {
+    cwd: root, encoding: "utf8",
+  }).split("\0"));
+  return ignored.stdout.split("\0").filter(Boolean).map((entryId) => ({
+    severity: tracked.has(entryId) ? "error" : "warning",
+    entryId,
+    field: "draft",
+    message: "Git 忽略规则与发布状态冲突。此文章会进入本地生产构建，请确认 draft 或移除对应忽略规则。",
+  }));
 }

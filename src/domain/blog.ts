@@ -1,3 +1,4 @@
+import { isBlogDraft } from "../utils/blogDraft";
 import type { CollectionEntry } from "astro:content";
 import type { ArchiveFilterItem } from "../utils/archive";
 import {
@@ -72,7 +73,7 @@ export type BlogSeries = {
 export function getPublishedBlogPosts(
   posts: readonly BlogPost[],
 ): BlogPost[] {
-  return posts.filter((post) => post.data.draft !== true);
+  return posts.filter((post) => !isBlogDraft(post.data));
 }
 
 export function getBlogPostSlug(post: BlogPost): string {

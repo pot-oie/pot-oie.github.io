@@ -20,7 +20,7 @@ const {
 } = watch.data;
 
 const { sortedSeasons, score: averageRating, pending } = watch;
-const releaseYear = releaseDate?.getFullYear();
+const releaseYear = releaseDate?.getUTCFullYear();
 const description = shortReview || `${title}的剧集观影记录`;
 ---
 

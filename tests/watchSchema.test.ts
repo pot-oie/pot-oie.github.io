@@ -35,8 +35,10 @@ test("watch schema parses movie and both series variants", () => {
   assert.equal(movie.mediaType, "movie");
   assert.equal(movie.rating, 4.5);
   assert.equal(series.mediaType, "series");
+  assert.ok("seasons" in series);
   assert.equal(series.seasons.length, 2);
   assert.equal(overallSeries.mediaType, "series");
+  assert.ok("rating" in overallSeries);
   assert.equal(overallSeries.rating, 4.5);
 });
 

@@ -45,12 +45,13 @@ const isFirstPage = pagination.currentPage === 1;
 const pageTitle = isFirstPage
   ? title
   : `${title} — Page ${pagination.currentPage}`;
-const archiveBreadcrumbs = isFirstPage
+const currentCrumb = breadcrumbs.at(-1);
+const archiveBreadcrumbs = isFirstPage || !currentCrumb
   ? breadcrumbs
   : [
       ...breadcrumbs.slice(0, -1),
       {
-        ...breadcrumbs.at(-1),
+        ...currentCrumb,
         href: pagination.pages[0]?.href,
       },
       { label: `Page ${pagination.currentPage}` },

@@ -2,6 +2,7 @@
 // src/pages/music/[month].astro
 import { getCollection } from "astro:content";
 import MusicCalendarView from "../../components/MusicCalendarView.astro";
+import { siteToday } from "../../utils/siteDate.mjs";
 import { getMonthKey } from "../../utils/calendar";
 import { getStandaloneTracks, resolveMusicTracks } from "../../domain/music";
 
@@ -16,7 +17,7 @@ export async function getStaticPaths() {
   );
 
   // 确保当月即使没有数据也能生成一个空日历页
-  months.add(getMonthKey(new Date()));
+  months.add(siteToday().slice(2, 7));
 
   return Array.from(months).map((monthKey) => ({
     params: { month: monthKey },

@@ -1,3 +1,4 @@
+import { contentDate } from "./date";
 import { z } from "astro/zod";
 
 const seasonRatingSchema = z.union([
@@ -12,7 +13,7 @@ export function createWatchRecordSchema<TImage extends z.ZodTypeAny>(
     title: z.string(),
     originalTitle: z.string().optional(),
     tmdbId: z.number().int().positive().optional(),
-    releaseDate: z.coerce.date().optional(),
+    releaseDate: contentDate.optional(),
     coverImage: imageSchema,
     shortReview: z.string(),
   };
@@ -30,9 +31,8 @@ export function createWatchRecordSchema<TImage extends z.ZodTypeAny>(
     .object({
       ...sharedFields,
       mediaType: z.literal("movie"),
-      finishedDate: z.coerce.date(),
+      finishedDate: contentDate,
       rating: z.number().min(0).max(5),
-      seasons: z.never().optional(),
     })
     .strict();
 
@@ -40,8 +40,7 @@ export function createWatchRecordSchema<TImage extends z.ZodTypeAny>(
     .object({
       ...sharedFields,
       mediaType: z.literal("series"),
-      finishedDate: z.coerce.date().optional(),
-      rating: z.never().optional(),
+      finishedDate: contentDate.optional(),
       seasons: z.array(seasonSchema).min(1),
     })
     .strict();
@@ -50,9 +49,8 @@ export function createWatchRecordSchema<TImage extends z.ZodTypeAny>(
     .object({
       ...sharedFields,
       mediaType: z.literal("series"),
-      finishedDate: z.coerce.date().optional(),
+      finishedDate: contentDate.optional(),
       rating: z.number().min(0).max(5),
-      seasons: z.never().optional(),
     })
     .strict();
 

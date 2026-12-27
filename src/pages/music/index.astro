@@ -2,11 +2,11 @@
 // src/pages/music/index.astro
 import { getCollection } from "astro:content";
 import MusicCalendarView from "../../components/MusicCalendarView.astro";
-import { getMonthKey } from "../../utils/calendar";
+import { siteToday } from "../../utils/siteDate.mjs";
 import { resolveMusicTracks } from "../../domain/music";
 
 // 计算当前自然月，传给组件
-const currentMonthKey = getMonthKey(new Date());
+const currentMonthKey = siteToday().slice(2, 7);
 const [tracks, albums] = await Promise.all([
   getCollection("music"),
   getCollection("albums"),

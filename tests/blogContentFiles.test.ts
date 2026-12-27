@@ -1,9 +1,10 @@
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { checkBlogContent } from "../scripts/lib/blogContentFiles";
+import { checkBlogContent, publicationDiagnostics } from "../scripts/lib/blogContentFiles";
 
 test("reports broken published links and missing assets from an isolated fixture", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "blog-integrity-"));
@@ -132,3 +133,18 @@ series:
 ---
 `;
 }
+
+test("ignored public articles warn locally and fail if force-added", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "blog-publish-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const id = "src/content/blog/local file.mdx";
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  await mkdir(path.dirname(path.join(root, id)), { recursive: true });
+  await writeFile(path.join(root, ".gitignore"), id + "\n");
+  await writeFile(path.join(root, id), "draft");
+  assert.deepEqual(publicationDiagnostics(root, [{ id, data: { draft: true } }]), []);
+  const entries = [{ id, data: { draft: false } }];
+  assert.equal(publicationDiagnostics(root, entries)[0].severity, "warning");
+  execFileSync("git", ["add", "-f", id], { cwd: root });
+  assert.equal(publicationDiagnostics(root, entries)[0].severity, "error");
+});

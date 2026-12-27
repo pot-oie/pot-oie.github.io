@@ -1,3 +1,5 @@
+import { siteMidnight as formatArticleDate } from "./siteDate.mjs";
+export { formatArticleDate };
 import type { ImageMetadata } from "astro";
 import { SITE_AUTHOR, SITE_TITLE } from "../consts";
 
@@ -24,14 +26,6 @@ export type ResolvedSeoImage = {
   height?: number;
   contentType?: string;
 };
-
-export function formatArticleDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}T00:00:00+08:00`;
-}
 
 type ArticleStructuredDataInput = {
   site: URL;

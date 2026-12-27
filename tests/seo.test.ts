@@ -21,13 +21,13 @@ test("resolves the default social image against the configured site", () => {
 
 test("formats content dates at midnight in the site timezone", () => {
   assert.equal(
-    formatArticleDate(new Date(2026, 2, 24)),
+    formatArticleDate(new Date("2026-03-24")),
     "2026-03-24T00:00:00+08:00",
   );
 });
 
 test("builds one article and breadcrumb graph with absolute URLs", () => {
-  const publishedTime = new Date(2026, 2, 24);
+  const publishedTime = new Date("2026-03-24");
   const data = buildArticleStructuredData({
     site: new URL("https://passpot.cn"),
     canonicalURL: new URL("https://passpot.cn/blog/example/"),

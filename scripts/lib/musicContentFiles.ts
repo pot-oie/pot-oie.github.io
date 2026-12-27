@@ -46,7 +46,7 @@ export async function checkMusicContent(
   return { tracks, albums, diagnostics };
 }
 
-async function readRecords<T>(
+export async function readRecords<T>(
   root: string,
   project: (id: string, raw: Record<string, unknown>) => T,
   diagnostics: MusicIntegrityDiagnostic[],

@@ -1,6 +1,9 @@
 import type { ImageMetadata } from "astro";
 import type { CollectionEntry } from "astro:content";
+import { dateKey } from "../../siteDate.mjs";
+import { isBlogDraft } from "../../blogDraft";
 import { getBlogPostHref } from "../../../domain/blog";
+import { isMovieWatchEntry } from "../../../domain/watch";
 import type { ResolvedSpaceEdition, SpaceEditionConfig, SpacePosterVariant } from "./edition";
 
 export interface ResolveSpaceEditionOptions {
@@ -54,12 +57,13 @@ export async function resolveSpaceEdition({
   const blogMap = new Map(blogs.map((entry) => [sourceId(entry.id), entry]));
   const articles = config.articles.map((item) => {
     const entry = required(blogMap.get(sourceId(item.sourceId)), `Missing Space article: ${item.sourceId}`);
-    if (entry.data.draft === true) throw new Error(`Space article is a draft: ${item.sourceId}`);
+    if (isBlogDraft(entry.data)) throw new Error(`Space article is a draft: ${item.sourceId}`);
     return { id: item.sourceId, title: item.title, summary: item.summary, href: getBlogPostHref(entry) };
   });
 
   const filmPool = watches
-    .filter((entry) => entry.data.mediaType === "movie" && typeof entry.data.rating === "number" && entry.data.coverImage && isInEditionPeriod(entry.data.finishedDate))
+    .filter(isMovieWatchEntry)
+    .filter(({ data }) => typeof data.rating === "number" && data.coverImage && isInEditionPeriod(data.finishedDate))
     .sort((a, b) => sourceId(a.id).localeCompare(sourceId(b.id), "en-US"));
   if (filmPool.length < config.randomSelection.filmCount) {
     throw new Error(`Space edition requires at least ${config.randomSelection.filmCount} eligible films.`);
@@ -70,7 +74,7 @@ export async function resolveSpaceEdition({
     return {
       id,
       title: entry.data.title,
-      rating: `${entry.data.rating!.toFixed(1)} / 5`,
+      rating: `${entry.data.rating.toFixed(1)} / 5`,
       poster: await optimizePoster(entry.data.coverImage),
       objectPosition: cropOverrides[id],
     };
@@ -87,7 +91,7 @@ export async function resolveSpaceEdition({
       id: sourceId(entry.id),
       title: entry.data.title,
       artist: entry.data.artist,
-      date: entry.data.recordedAt.toISOString().slice(0, 10).replaceAll("-", "."),
+      date: dateKey(entry.data.recordedAt).replaceAll("-", "."),
       audioPreview: entry.data.audioPreview!,
     };
   });

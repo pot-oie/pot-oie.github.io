@@ -9,6 +9,7 @@ import {
   resolveWatchDetail,
   sortWatchEntries,
   type MovieWatchEntry,
+  type SeasonSeriesWatchEntry,
   type SeriesWatchEntry,
   type WatchEntry,
 } from "../src/domain/watch";
@@ -133,8 +134,8 @@ function movieEntry(id: string, finishedDate: string): MovieWatchEntry {
 function seriesEntry(
   id: string,
   finishedDate: string | undefined,
-  seasons: Array<{ number: number; rating: number | "to-watch" }>,
-): SeriesWatchEntry {
+  seasons: SeasonSeriesWatchEntry["data"]["seasons"],
+): SeasonSeriesWatchEntry {
   return {
     id,
     collection: "watch",
@@ -146,7 +147,7 @@ function seriesEntry(
       finishedDate: finishedDate ? new Date(finishedDate) : undefined,
       seasons,
     },
-  } as SeriesWatchEntry;
+  };
 }
 
 function overallSeriesEntry(

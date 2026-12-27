@@ -203,3 +203,9 @@ function seriesDefinition(): BlogSeriesDefinition {
     },
   } as BlogSeriesDefinition;
 }
+
+test("legacy album stubs stay out of all published lists until reviewed", () => {
+  const stub = post("stub", "2026-08-11", { description: "在这里输入专辑简评...", draft: false });
+  const review = post("review", "2026-08-11", { description: "专辑评论" });
+  assert.deepEqual(getPublishedBlogPosts([stub, review]), [review]);
+});

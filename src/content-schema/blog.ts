@@ -1,3 +1,4 @@
+import { contentDate } from "./date";
 import { defineCollection, z } from "astro:content";
 import { TECH_CATEGORIES, normalizeBlogTag } from "../utils/blogTaxonomy";
 import { validateBlogEntryRelations } from "./blogRelations";
@@ -22,8 +23,8 @@ export const blog = defineCollection({
         title: z.string().trim().min(1),
         shortTitle: z.string().trim().min(1).optional(),
         description: z.string().trim().min(1),
-        pubDate: z.coerce.date(),
-        updatedDate: z.coerce.date().optional(),
+        pubDate: contentDate,
+        updatedDate: contentDate.optional(),
         heroImage: image().optional(),
         coverImage: image().optional(),
         draft: z.boolean().optional(),

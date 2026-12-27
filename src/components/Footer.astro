@@ -1,10 +1,11 @@
 ---
 // src/components/Footer.astro
-const currentYear = new Date().getFullYear();
+import { siteToday } from "../utils/siteDate.mjs";
+const currentYear = siteToday().slice(0, 4);
 ---
 
 <footer class="mt-auto border-t border-zinc-200 dark:border-zinc-800 py-8">
-  <div class="max-w-6xl mx-auto px-4 text-center text-zinc-500">
+  <div class="max-w-6xl mx-auto px-4 text-center text-zinc-600 dark:text-zinc-400">
     <p>
       &copy; {currentYear} Pot. All rights reserved.
     </p>

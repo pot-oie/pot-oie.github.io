@@ -1,4 +1,5 @@
 ---
+import { dateKey } from "../utils/siteDate.mjs";
 // src/components/FormattedDate.astro
 
 interface Props {
@@ -8,9 +9,10 @@ interface Props {
 const { date } = Astro.props;
 ---
 
-<time datetime={date.toISOString()}>
+<time datetime={dateKey(date)}>
   {
     date.toLocaleDateString("zh-CN", {
+      timeZone: "UTC",
       year: "numeric",
       month: "long",
       day: "numeric",

@@ -102,6 +102,17 @@ Across all entries sharing a `series.id`:
 These cross-entry rules include drafts so conflicts are caught before a draft
 is published.
 
+`npm run album` marks new review articles with `draft: true`. Set that flag
+on unfinished articles even if Git ignores the file. The local Astro build
+reads the content directory independently of Git tracking. In a Git checkout,
+the content checker warns when an ignored article would be public. It blocks
+an ignored public article already in the index, including a forced add. Source
+exports without Git metadata skip this diagnostic. The flag controls
+the article only. Track records remain independent RSS entries.
+For older imports the exact description `在这里输入专辑简评...` also keeps a
+review unpublished, even with `draft: false`. Replace that prompt when the
+article is ready. The shared predicate lives in `src/utils/blogDraft.ts`.
+
 ## Blog SEO Mapping
 
 Article metadata uses the existing blog fields; no SEO-only content fields are
@@ -116,9 +127,23 @@ required:
 - category metadata becomes `article:section` and breadcrumb ancestors.
 - `tags` become repeated Open Graph article tags and JSON-LD keywords.
 
-Dates in frontmatter represent calendar dates in the site's Asia/Shanghai
-timezone rather than arbitrary instants. SEO timestamps therefore serialize at
-midnight with the `+08:00` offset.
+## Calendar dates and instants
+
+The Blog, Watch, Music and Album schemas use `src/content-schema/date.ts`.
+Write quoted `YYYY-MM-DD` for publication, update, release, finish and
+recording dates. Existing `MM DD YYYY` strings remain supported. The
+parser rejects invalid days, timestamps and locale-dependent formats.
+A loader-provided UTC-midnight Date is accepted. Internally UTC midnight
+carries the calendar fields for sorting, month grouping and annual ranges.
+Read those fields with UTC methods or `dateKey` from `src/utils/siteDate.mjs`.
+Use `timeZone: "UTC"` when formatting the carrier with Intl.
+
+`siteToday()` converts a real instant to the Asia/Shanghai day. New entries
+and the build's calendar month use that day. Article metadata emits
+Shanghai midnight with `+08:00`. RSS serializes the same instant in GMT,
+which can display the previous UTC date. The calendar marker runs in the
+browser. Analytics event times and aggregate generation remain instants,
+with the aggregator grouping events by Shanghai calendar day.
 
 ## Blog Content Integrity
 
@@ -137,6 +162,12 @@ draft posts and missing files inside drafts remain warnings so unfinished
 content can stay in the repository. Ambiguous bare relative links are also
 warnings; authors should use `/blog/<slug>/` or an explicit file path.
 
+After the build, `npm run verify` checks rendered HTML, feed links and
+RSS dates against raw source records.
+A link from a published page to an unpublished destination fails this final
+check even if the source checker issued only a warning. Use plain text until
+the destination is available.
+
 Large animated images such as GIF or animated WebP demos should live under `public/blog/gif` and be referenced with site-root paths, for example `/blog/gif/demo-name.webp`. This keeps Astro's image optimization pipeline from trying to transform every animation frame during build.
 
 ## Watch Collection
@@ -145,8 +176,10 @@ Source directory: `src/content/watch`
 
 File type: YAML, YML, or JSON
 
-The Watch schema is a strict discriminated union keyed by `mediaType`. Shared
-fields are:
+The Watch schema uses three strict object shapes. `mediaType` distinguishes
+movies from series. A series with `seasons` uses season ratings and a series
+with `rating` uses an overall score. Each shape rejects fields it does not
+declare. Shared fields are:
 
 - `title`
 - `mediaType`: `movie` or `series`
