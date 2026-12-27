@@ -55,8 +55,12 @@ for (const [name, path] of Object.entries(routes)) {
     }
     await page.evaluate(async () => {
       await document.fonts.ready;
-      await Promise.allSettled(document.getAnimations().filter((animation) =>
-        animation instanceof CSSTransition).map((animation) => animation.finished));
+      // TechPost runs a CSS keyframe animation alongside ordinary transitions.
+      // Ignore looping decorative animations that never reach a final frame.
+      const pending = document.getAnimations().filter((animation) =>
+        animation instanceof CSSTransition ||
+        (animation instanceof CSSAnimation && animation.animationName === "fadeIn"));
+      await Promise.allSettled(pending.map((animation) => animation.finished));
     });
     const { violations, incomplete } = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])

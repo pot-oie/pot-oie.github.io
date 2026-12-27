@@ -11,7 +11,8 @@ and technical articles, a lazy 3D demo after scrolling, music archive,
 desktop and phone calendars, Watch, Space index and annual edition, an open
 search modal and the missing-page response. Also scan results, no matches,
 search failure, an open day dialog, an active audio track, an expanded Watch
-review, expanded code and the mobile outline. Wait for fonts and transitions.
+review, expanded code and the mobile outline. Wait for fonts, CSS transitions
+and the technical article's entry fade to finish before measuring contrast.
 A clean sample does not establish
 site-wide compliance. Other articles, media states, zoom levels and assistive
 technology combinations still need review.
