@@ -62,7 +62,7 @@ $$
 
 Norm 指的是**层归一化**：
 
-NLP 数据不像 CV 数据那样有着固定的形状（比如 $256 \times 256$ 的图片），句子的长度是动态的。如果用 Batch Norm，不同句子长度带来的 padding 会让均值和方差产生严重抖动。Layer Norm 则是在特征维度上做归一化。它将每个词的特征向量拉回均值为 0、方差为 1 的稳定分布，确保数据尺度不会在深层网络中爆炸或干涸，极大地加速了训练收敛。[具体的对比](/blog/dl-10-training-stability-tricks/#normalization)在之前的文章有介绍。
+NLP 数据不像 CV 数据那样有着固定的形状（比如 $256 \times 256$ 的图片），句子的长度是动态的。如果用 Batch Norm，不同句子长度带来的 padding 会让均值和方差产生严重抖动。Layer Norm 则是在特征维度上做归一化。它将每个词的特征向量拉回均值为 0、方差为 1 的稳定分布，确保数据尺度不会在深层网络中爆炸或干涸，极大地加速了训练收敛。[具体的对比](/blog/dl-10-training-stability-tricks/#归一化normalization)在之前的文章有介绍。
 
 ![Add Norm 残差归一化](../../assets/blog/content/ml-to-llm/transformer/02-2.webp)
 

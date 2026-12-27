@@ -20,7 +20,7 @@ interface Props {
 }
 
 const site = Astro.site!;
-const canonicalURL = new URL(Astro.url.pathname, site);
+const canonicalURL = new URL(Astro.url.pathname === "/404/" ? "/404.html" : Astro.url.pathname, site);
 const { title, description, image, article } = Astro.props;
 const socialImage = resolveSeoImage(image, site);
 const modifiedTime = article?.modifiedTime ?? article?.publishedTime;
@@ -132,7 +132,7 @@ const structuredData = article
 
 {
   structuredData && (
-    <script type="application/ld+json" set:html={structuredData} />
+    <script is:inline type="application/ld+json" set:html={structuredData} />
   )
 }
 

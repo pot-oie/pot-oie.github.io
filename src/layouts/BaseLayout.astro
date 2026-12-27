@@ -44,11 +44,14 @@ const resolvedAnalyticsPageKind = article ? "article" : analyticsPageKind;
   <body
     class="flex flex-col min-h-screen selection:bg-ink-900 selection:text-white transition-colors duration-500"
   >
+    <a class="sr-only focus:not-sr-only focus:fixed focus:z-[9999] focus:p-3 focus:bg-white focus:text-black" href="#main-content">跳到正文</a>
     <Header />
 
     <main
       class="grow w-full max-w-4xl mx-auto px-6 md:px-8"
-      data-pagefind-body
+      id="main-content"
+      tabindex="-1"
+      data-pagefind-body={analyticsPageKind === "not-found" ? undefined : ""}
       data-analytics-page-kind={resolvedAnalyticsPageKind}
     >
       <slot />
